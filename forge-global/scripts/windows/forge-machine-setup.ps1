@@ -147,7 +147,16 @@ function Get-MissingTools {
     foreach ($cmd in @("git", "python", "node", "npm")) {
         $c = Get-Command $cmd -ErrorAction SilentlyContinue
         # The Microsoft Store "python" shortcut is a placeholder, not Python.
-        if (-not $c -or ($cmd -eq "python" -and $c.Source -like "*\WindowsApps\*")) { $out += $cmd }
+        if (-not $c -or ($cmd -eq "python" -and $c.Source -like "*\WindowsApps\*")) { $out += $cmd; continue }
+        # Versions Forge needs: Python 3.10+ (memory), Node.js 18+ (Console).
+        if ($cmd -eq "python") {
+            & python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" 2>$null
+            if ($LASTEXITCODE -ne 0) { $out += $cmd }
+        }
+        if ($cmd -eq "node") {
+            $major = 0; try { $major = [int]((& node -p "process.versions.node.split('.')[0]") 2>$null) } catch { }
+            if ($major -lt 18) { $out += $cmd }
+        }
     }
     return $out
 }
@@ -161,7 +170,7 @@ if ($missing.Count -gt 0 -and (Get-Command winget -ErrorAction SilentlyContinue)
     if ($missing -contains "git") { $ids += "Git.Git" }
     if ($missing -contains "python") { $ids += "Python.Python.3.12" }
     if ($missing -contains "node" -or $missing -contains "npm") { $ids += "OpenJS.NodeJS.LTS" }
-    Write-Host "  Forge needs: $($missing -join ', ')" -ForegroundColor Yellow
+    Write-Host "  Forge needs: $($missing -join ', ') (Git, Python 3.10+, Node.js 18+)" -ForegroundColor Yellow
     $ans = Read-Host "  Install them now with winget? Windows may ask for permission. [Y/n]"
     if ($ans -notmatch "^[nN]") {
         foreach ($id in $ids) {

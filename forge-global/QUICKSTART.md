@@ -2,6 +2,21 @@
 
 About 10 minutes. You answer two questions. No keys needed.
 
+## What you need
+
+| | |
+|---|---|
+| **Computer** | Mac, Windows 10 or 11, or Linux (Ubuntu or Debian for the automatic installs) |
+| **Git** | any recent version |
+| **Python** | 3.10 or newer (for Forge's memory). The python3 built into macOS is too old. |
+| **Node.js** | 18 or newer (for the Console) |
+| **An AI coding tool** | Cursor, Claude Code, or another agent that reads `AGENTS.md` |
+| **Optional** | GitHub tool (`gh`) for adding projects from GitHub. Linear, if you want it as your board. |
+
+You don't have to install Git, Python or Node yourself. The installer checks the versions and offers to
+install what's missing (Homebrew on Mac, winget on Windows, apt on Ubuntu), without upgrading anything you
+already have. On some Macs, Homebrew has to build Python from source, which can take a while.
+
 ## 1. Run one command
 
 **Mac** (Terminal)
@@ -16,9 +31,8 @@ irm https://raw.githubusercontent.com/nathanokh1/forge-workshop/main/forge-globa
 
 **Linux**: same as Mac.
 
-If Git, Python or Node.js are missing, the installer offers to install them for you
-(Homebrew on Mac, winget on Windows, apt on Ubuntu). Say yes. Your computer may ask
-for your password.
+If Git, Python 3.10+ or Node.js 18+ are missing, the installer offers to install them
+for you. Say yes. Your computer may ask for your password.
 
 ## 2. Answer two questions
 

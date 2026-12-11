@@ -45,15 +45,32 @@ TTY=/dev/tty
 [ -r /dev/tty ] || TTY=/dev/stdin
 ask_yes() { local a; read -rp "$1 [Y/n] " a < "$TTY" || a=""; [[ ! "$a" =~ ^[nN] ]]; }
 
-# ── 0. Prerequisites: git, python3, node, npm (gh and pipx are nice to have) ──
-missing=()
-for cmd in git python3 node npm; do command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd"); done
+# ── 0. Prerequisites: Git, Python 3.10+, Node.js 18+ (with npm) ───────────────
+# macOS's built-in python3 is too old for Forge's memory, so look for a newer one.
+find_python() {
+  PY=""
+  for c in python3.12 python3.11 python3.13 python3.10 /opt/homebrew/bin/python3.12 /usr/local/bin/python3.12 /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+      PY="$(command -v "$c")"; return 0
+    fi
+  done
+  return 1
+}
+node_ok() { command -v node >/dev/null 2>&1 && [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 18 ]; }
+check_prereqs() {
+  missing=()
+  command -v git >/dev/null 2>&1 || missing+=(git)
+  find_python || missing+=(python3)
+  node_ok || missing+=(node)
+  command -v npm >/dev/null 2>&1 || missing+=(npm)
+}
+check_prereqs
 if [ ${#missing[@]} -gt 0 ]; then
-  echo "→ Forge needs: ${missing[*]}"
+  echo "→ Forge needs: ${missing[*]} (Git, Python 3.10+, Node.js 18+)"
   # Package names for what's missing. Nothing you already have gets upgraded.
   pkgs=()
   for m in "${missing[@]}"; do
-    case "$m" in git) pkgs+=(git) ;; python3) pkgs+=(python) ;; node|npm) [[ " ${pkgs[*]} " == *" node "* ]] || pkgs+=(node) ;; esac
+    case "$m" in git) pkgs+=(git) ;; python3) pkgs+=(python@3.12) ;; node|npm) [[ " ${pkgs[*]} " == *" node "* ]] || pkgs+=(node) ;; esac
   done
   if [ "$OS" = "macos" ]; then
     if ! command -v brew >/dev/null 2>&1; then
@@ -64,6 +81,8 @@ if [ ${#missing[@]} -gt 0 ]; then
     fi
     if command -v brew >/dev/null 2>&1 && ask_yes "  Install ${pkgs[*]} with Homebrew now?"; then
       HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install "${pkgs[@]}" < /dev/null || true
+      # Node that's there but older than 18 needs an upgrade; nothing else gets upgraded.
+      if command -v node >/dev/null 2>&1 && ! node_ok; then HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade node < /dev/null || true; fi
     fi
   elif command -v apt-get >/dev/null 2>&1; then
     if ask_yes "  Install them with apt now? It asks for your password."; then
@@ -71,15 +90,15 @@ if [ ${#missing[@]} -gt 0 ]; then
       sudo apt-get install -y git python3 python3-venv nodejs npm < "$TTY"
     fi
   fi
-  missing=()
-  for cmd in git python3 node npm; do command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd"); done
+  hash -r
+  check_prereqs
   if [ ${#missing[@]} -gt 0 ]; then
     echo "✗ Still missing: ${missing[*]}"
     echo "  Install them, open a new terminal, and run this again."
     exit 1
   fi
 fi
-echo "✓ git, python3, node and npm ready"
+echo "✓ Git, Python $("$PY" -c 'import platform; print(platform.python_version())'), Node.js $(node -v) ready"
 
 # GitHub tool (gh): optional. The Console's "From GitHub" and agents' pull requests use it.
 if ! command -v gh >/dev/null 2>&1; then
@@ -103,23 +122,11 @@ else
 fi
 
 # ── 2. Install agentmemory (mcp-memory-service, same as Windows) ─────────────
-# It needs Python 3.10+. macOS's built-in python3 is older, so look for a newer one.
-PY=""
-for c in python3.13 python3.12 python3.11 python3.10 /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do
-  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
-    PY="$(command -v "$c")"; break
-  fi
-done
 echo "→ Installing agentmemory (mcp-memory-service). The first install takes a few minutes..."
 export PATH="$HOME/.local/bin:$PATH"
 if command -v memory >/dev/null 2>&1; then
   echo "✓ agentmemory already installed"
   MEMORY_OK=1
-elif [ -z "$PY" ]; then
-  echo "! agentmemory needs Python 3.10 or newer, and this computer only has an older one."
-  if [ "$OS" = "macos" ]; then echo "  Get a newer one: brew install python@3.12  (then run this installer again)"; else echo "  Install python3.12 (or newer) with your package manager, then run this installer again."; fi
-  echo "  Forge still works; agents just won't have long-term memory yet."
-  MEMORY_OK=0
 elif MEMVENV="$HOME/.local/share/forge/memory" && "$PY" -m venv "$MEMVENV" < /dev/null \
     && "$MEMVENV/bin/pip" install --quiet --upgrade pip < /dev/null 2>"$MEMVENV/install.log" \
     && "$MEMVENV/bin/pip" install --quiet mcp-memory-service < /dev/null 2>>"$MEMVENV/install.log"; then
