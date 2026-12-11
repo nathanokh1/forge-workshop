@@ -28,17 +28,13 @@ case "$(uname -s)" in
     ;;
 esac
 
-# Detect shell config file
-if [ "$OS" = "macos" ]; then
-  # macOS defaults to zsh since Catalina
-  SHELLRC="$HOME/.zshrc"
-  [ -n "$BASH_VERSION" ] && SHELLRC="$HOME/.bashrc"
-else
-  # Linux: prefer .bashrc, fall back to .zshrc if zsh is active
-  SHELLRC="$HOME/.bashrc"
-  [ -n "$ZSH_VERSION" ] && SHELLRC="$HOME/.zshrc"
-  [ "$SHELL" = "/bin/zsh" ] || [ "$SHELL" = "/usr/bin/zsh" ] && SHELLRC="$HOME/.zshrc"
-fi
+# Shell config file: go by your login shell ($SHELL), not the shell running this
+# script (with curl | bash that's always bash, even on a zsh Mac).
+case "$(basename "${SHELL:-}")" in
+  zsh)  SHELLRC="$HOME/.zshrc" ;;
+  bash) SHELLRC="$HOME/.bashrc"; [ "$OS" = "macos" ] && SHELLRC="$HOME/.bash_profile" ;;
+  *)    SHELLRC="$HOME/.bashrc"; [ "$OS" = "macos" ] && SHELLRC="$HOME/.zshrc" ;;
+esac
 
 echo ""
 echo "⚒  Forge machine setup ($OS)"
@@ -107,21 +103,33 @@ else
 fi
 
 # ── 2. Install agentmemory (mcp-memory-service, same as Windows) ─────────────
+# It needs Python 3.10+. macOS's built-in python3 is older, so look for a newer one.
+PY=""
+for c in python3.13 python3.12 python3.11 python3.10 /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    PY="$(command -v "$c")"; break
+  fi
+done
 echo "→ Installing agentmemory (mcp-memory-service). The first install takes a few minutes..."
 export PATH="$HOME/.local/bin:$PATH"
 if command -v memory >/dev/null 2>&1; then
   echo "✓ agentmemory already installed"
   MEMORY_OK=1
-elif MEMVENV="$HOME/.local/share/forge/memory" && python3 -m venv "$MEMVENV" < /dev/null \
-    && "$MEMVENV/bin/pip" install --quiet --upgrade pip < /dev/null \
-    && "$MEMVENV/bin/pip" install --quiet mcp-memory-service < /dev/null; then
+elif [ -z "$PY" ]; then
+  echo "! agentmemory needs Python 3.10 or newer, and this computer only has an older one."
+  if [ "$OS" = "macos" ]; then echo "  Get a newer one: brew install python@3.12  (then run this installer again)"; else echo "  Install python3.12 (or newer) with your package manager, then run this installer again."; fi
+  echo "  Forge still works; agents just won't have long-term memory yet."
+  MEMORY_OK=0
+elif MEMVENV="$HOME/.local/share/forge/memory" && "$PY" -m venv "$MEMVENV" < /dev/null \
+    && "$MEMVENV/bin/pip" install --quiet --upgrade pip < /dev/null 2>"$MEMVENV/install.log" \
+    && "$MEMVENV/bin/pip" install --quiet mcp-memory-service < /dev/null 2>>"$MEMVENV/install.log"; then
   mkdir -p "$HOME/.local/bin"
   ln -sf "$MEMVENV/bin/memory" "$HOME/.local/bin/memory"
   echo "✓ agentmemory installed"
   MEMORY_OK=1
 else
   echo "! agentmemory didn't install. Forge still works; agents just won't have long-term memory yet."
-  echo "  Try later: python3 -m venv ~/.local/share/forge/memory && ~/.local/share/forge/memory/bin/pip install mcp-memory-service"
+  echo "  Details: ~/.local/share/forge/memory/install.log. Run this installer again to retry (it skips what's done)."
   MEMORY_OK=0
 fi
 
