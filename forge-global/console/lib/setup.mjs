@@ -27,8 +27,6 @@ export function githubStatus() {
   return { installed: true, signedIn: true, user: u.ok ? u.out : "" };
 }
 
-const isForgeProject = (dir) => fs.existsSync(path.join(dir, "memory", "ops", "project.json"));
-
 function ago(iso) {
   const d = (Date.now() - Date.parse(iso)) / 86400000;
   if (!isFinite(d)) return "";
@@ -45,13 +43,14 @@ export function githubRepos(config, env = process.env) {
   if (r.missing) throw new Error("The GitHub tool (gh) isn't installed.");
   if (!r.ok) throw new Error("Couldn't list your repos. Sign in to GitHub first.");
   const root = projectsRoot(config, env);
+  const mine = new Set((config.projects || []).map((p) => path.resolve(p.path)));
   return JSON.parse(r.out || "[]")
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .map((x) => {
       const dir = root ? path.join(root, x.name) : "";
       const here = dir && fs.existsSync(dir);
       return { nameWithOwner: x.nameWithOwner, private: !!x.isPrivate, updated: ago(x.updatedAt),
-        inForge: !!(here && isForgeProject(dir)), exists: !!(here && !isForgeProject(dir)) };
+        inForge: !!(here && mine.has(path.resolve(dir))), exists: !!(here && !mine.has(path.resolve(dir))) };
     });
 }
 

@@ -482,7 +482,7 @@ function renderWelcome(main) {
     '<article class="fc-card"><div class="ch"><h4>' + esc(f.name) + "</h4>" + (f.git ? '<span class="fc-tag">git</span>' : "") + "</div>" +
     '<p class="fc-path">' + esc(f.path) + "</p>" +
     '<div class="fc-foot"><button class="fc-btn small go" data-act="add-project" data-path="' + esc(f.path) + '"' + (S.adding ? " disabled" : "") + ">" +
-    (S.adding === f.path ? "Adding…" : "Add to Forge") + "</button></div></article>").join("");
+    (S.adding === f.path ? "Adding…" : f.reconnect ? "Reconnect" : "Add to Forge") + "</button></div></article>").join("");
   main.innerHTML =
     '<div class="fc-panel fc-welcome"><h2>' + (S.projects.length ? "Your projects" : "Welcome to Forge") + "</h2>" +
     "<p>" + (S.projects.length

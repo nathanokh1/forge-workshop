@@ -26,7 +26,13 @@ export function projectsRoot(config = {}, env = process.env) {
 
 const isForgeProject = (dir) => fs.existsSync(path.join(dir, "memory", "ops", "project.json"));
 
-/** Folders in the projects folder that Forge hasn't been added to yet. */
+/** Folders registered in config.json, as real paths. */
+function registered(config) {
+  return new Set((config.projects || []).map((p) => realDir(p.path)).filter(Boolean));
+}
+
+/** Folders in the projects folder that aren't in this Forge yet. A folder that already has
+ *  Forge's files (say, after a reinstall) is listed with reconnect: true. */
 export function listCandidates(config = {}, env = process.env) {
   const root = projectsRoot(config, env);
   if (!root) return { root: null, folders: [] };
@@ -36,11 +42,12 @@ export function listCandidates(config = {}, env = process.env) {
   } catch {
     return { root, folders: [] };
   }
+  const mine = registered(config);
   const folders = kids
     .filter((d) => d.isDirectory() && !d.name.startsWith(".") && d.name !== "node_modules")
     .map((d) => path.join(root, d.name))
-    .filter((dir) => !isForgeProject(dir) && path.resolve(dir) !== FORGE_DIR)
-    .map((dir) => ({ name: path.basename(dir), path: dir, git: fs.existsSync(path.join(dir, ".git")) }))
+    .filter((dir) => !mine.has(realDir(dir) || dir) && path.resolve(dir) !== FORGE_DIR)
+    .map((dir) => ({ name: path.basename(dir), path: dir, git: fs.existsSync(path.join(dir, ".git")), reconnect: isForgeProject(dir) }))
     .sort((a, b) => Number(b.git) - Number(a.git) || a.name.localeCompare(b.name))
     .slice(0, 200);
   return { root, folders };
@@ -52,7 +59,7 @@ export function checkCandidate(target, config = {}, env = process.env) {
   if (!root) return { ok: false, error: "Set your projects folder first (projectsPath in Forge's config.json)." };
   const dir = realDir(target);
   if (!dir || path.dirname(dir) !== root) return { ok: false, error: "That folder is not inside your projects folder." };
-  if (isForgeProject(dir)) return { ok: false, error: "Forge is already in that folder." };
+  if (registered(config).has(dir)) return { ok: false, error: "That project is already in Forge." };
   return { ok: true, dir };
 }
 
