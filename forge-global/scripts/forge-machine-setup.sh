@@ -9,6 +9,10 @@
 
 set -e
 
+# Everything runs inside main(), called on the last line. With curl | bash, bash then
+# reads the whole script before any step runs, so no installer can swallow the rest of it.
+main() {
+
 FORGE_DIR="${FORGE_DIR:-$HOME/.forge}"
 FORGE_REPO="https://github.com/nathanokh1/forge-workshop.git"
 
@@ -48,11 +52,13 @@ ask_yes() { local a; read -rp "$1 [Y/n] " a < "$TTY" || a=""; [[ ! "$a" =~ ^[nN]
 # ── 0. Prerequisites: git, python3, node, npm (gh and pipx are nice to have) ──
 missing=()
 for cmd in git python3 node npm; do command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd"); done
-nice=()
-for cmd in gh pipx; do command -v "$cmd" >/dev/null 2>&1 || nice+=("$cmd"); done
-
-if [ ${#missing[@]} -gt 0 ] || [ ${#nice[@]} -gt 0 ]; then
-  echo "→ Forge needs: ${missing[*]:-nothing required} ${nice[*]:+(also recommended: ${nice[*]})}"
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "→ Forge needs: ${missing[*]}"
+  # Package names for what's missing. Nothing you already have gets upgraded.
+  pkgs=()
+  for m in "${missing[@]}"; do
+    case "$m" in git) pkgs+=(git) ;; python3) pkgs+=(python) ;; node|npm) [[ " ${pkgs[*]} " == *" node "* ]] || pkgs+=(node) ;; esac
+  done
   if [ "$OS" = "macos" ]; then
     if ! command -v brew >/dev/null 2>&1; then
       if ask_yes "  Install Homebrew (the standard Mac package manager)? It asks for your Mac password."; then
@@ -60,14 +66,13 @@ if [ ${#missing[@]} -gt 0 ] || [ ${#nice[@]} -gt 0 ]; then
         for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
       fi
     fi
-    if command -v brew >/dev/null 2>&1 && ask_yes "  Install them with Homebrew now?"; then
-      brew install git python node gh pipx || true
+    if command -v brew >/dev/null 2>&1 && ask_yes "  Install ${pkgs[*]} with Homebrew now?"; then
+      HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install "${pkgs[@]}" < /dev/null || true
     fi
   elif command -v apt-get >/dev/null 2>&1; then
     if ask_yes "  Install them with apt now? It asks for your password."; then
       sudo apt-get update -qq < "$TTY"
-      sudo apt-get install -y git python3 python3-pip pipx nodejs npm gh < "$TTY" || \
-        sudo apt-get install -y git python3 python3-pip pipx nodejs npm < "$TTY"
+      sudo apt-get install -y git python3 python3-venv nodejs npm < "$TTY"
     fi
   fi
   missing=()
@@ -79,6 +84,17 @@ if [ ${#missing[@]} -gt 0 ] || [ ${#nice[@]} -gt 0 ]; then
   fi
 fi
 echo "✓ git, python3, node and npm ready"
+
+# GitHub tool (gh): optional. The Console's "From GitHub" and agents' pull requests use it.
+if ! command -v gh >/dev/null 2>&1; then
+  if [ "$OS" = "macos" ] && command -v brew >/dev/null 2>&1; then
+    if ask_yes "  Optional: install the GitHub tool (gh) for adding projects from GitHub?"; then
+      HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_AUTO_UPDATE=1 brew install gh < /dev/null || echo "! gh didn't install. You can add it later: brew install gh"
+    fi
+  else
+    echo "  Optional: install the GitHub tool (gh) later from https://cli.github.com to add projects from GitHub."
+  fi
+fi
 
 # ── 1. Clone or update Forge ──────────────────────────────────────────────────
 if [ -d "$FORGE_DIR/.git" ]; then
@@ -96,15 +112,16 @@ export PATH="$HOME/.local/bin:$PATH"
 if command -v memory >/dev/null 2>&1; then
   echo "✓ agentmemory already installed"
   MEMORY_OK=1
-elif command -v pipx >/dev/null 2>&1 && pipx install mcp-memory-service >/dev/null 2>&1; then
-  echo "✓ agentmemory installed"
-  MEMORY_OK=1
-elif python3 -m pip install --user --quiet mcp-memory-service 2>/dev/null; then
+elif MEMVENV="$HOME/.local/share/forge/memory" && python3 -m venv "$MEMVENV" < /dev/null \
+    && "$MEMVENV/bin/pip" install --quiet --upgrade pip < /dev/null \
+    && "$MEMVENV/bin/pip" install --quiet mcp-memory-service < /dev/null; then
+  mkdir -p "$HOME/.local/bin"
+  ln -sf "$MEMVENV/bin/memory" "$HOME/.local/bin/memory"
   echo "✓ agentmemory installed"
   MEMORY_OK=1
 else
   echo "! agentmemory didn't install. Forge still works; agents just won't have long-term memory yet."
-  echo "  Try later: pipx install mcp-memory-service"
+  echo "  Try later: python3 -m venv ~/.local/share/forge/memory && ~/.local/share/forge/memory/bin/pip install mcp-memory-service"
   MEMORY_OK=0
 fi
 
@@ -184,3 +201,7 @@ else
   echo "[WARNING] forge-first-run.sh not found. Run it manually:"
   echo "  bash $FORGE_DIR/forge-global/scripts/forge-first-run.sh"
 fi
+
+}
+
+main "$@"
