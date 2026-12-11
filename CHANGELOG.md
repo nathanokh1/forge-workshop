@@ -2,6 +2,13 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.2 (2026-12-11)
+
+- **Mac / Linux installer:** with `curl | bash`, Homebrew could swallow the rest of the installer, so Forge setup never finished. The installer now reads itself fully before it starts.
+- **Mac / Linux installer:** installs only the tools that are missing, and never upgrades ones you already have. Before, it ran a full `brew install` of git, python, node, gh and pipx, which upgraded everything and could build for a long time on Intel Macs.
+- **GitHub tool (gh)** is its own optional question.
+- **Memory** installs into its own Python environment (`~/.local/share/forge/memory`), so pipx isn't needed.
+
 ## v0.1.1 (2026-12-11)
 
 - **Walkthrough:** the Console shows a short tour the first time it opens. Press **?** to see it again.
