@@ -524,6 +524,7 @@ window.ForgeOnboardAPI = {
   githubLogin: () => api("/api/console/github/login", {}),
   setLinear: (on) => api("/api/console/linear", { enabled: !!on }),
   setTool: (name, on) => api("/api/console/tool", { name, on: !!on }),
+  addKey: (name) => api("/api/console/key", { name }),
   async openBoard(id) { location.hash = "#board"; if (id) await selectProject(id); },
   openInCursor: (id) => api("/api/console/open", { projectId: id }),
 };

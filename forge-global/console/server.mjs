@@ -22,6 +22,7 @@ import {
 } from "./lib/snapshot.mjs";
 import { checkCandidate, listCandidates, openInCursor, runForgeInit } from "./lib/projects.mjs";
 import { cloneRepo, githubLogin, githubRepos, setLinear, setTool, setupState } from "./lib/setup.mjs";
+import { openKeyPrompt } from "./lib/keys.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FORGE_CONSOLE_PORT || 8771);
@@ -325,7 +326,7 @@ export function createConsoleServer() {
       return;
     }
 
-    const LOCAL_POSTS = ["/api/console/github/clone", "/api/console/github/login", "/api/console/linear", "/api/console/tool"];
+    const LOCAL_POSTS = ["/api/console/github/clone", "/api/console/github/login", "/api/console/linear", "/api/console/tool", "/api/console/key"];
     if (req.method === "POST" && LOCAL_POSTS.includes(url.pathname)) {
       const blocked = localAction(req);
       if (blocked) { send(res, 403, { error: blocked }); return; }
@@ -337,6 +338,8 @@ export function createConsoleServer() {
           send(res, 200, { ok: true, projectId: await rebuildAndFind(r.dir) });
         } else if (url.pathname.endsWith("/login")) {
           send(res, 200, githubLogin());
+        } else if (url.pathname.endsWith("/key")) {
+          send(res, 200, openKeyPrompt(String(body.name || "")));
         } else if (url.pathname.endsWith("/linear")) {
           setLinear(body.enabled === true);
           send(res, 200, { ok: true });

@@ -74,6 +74,8 @@ test("server: add is refused from other sites and without the Console header", {
   fs.writeFileSync(path.join(forgeDir, "config.json"), JSON.stringify({ projectsPath: projects }));
   const env = { ...process.env, HOME: base, USERPROFILE: base, FORGE_CONFIG: path.join(forgeDir, "config.json"), FORGE_CONSOLE_SNAPSHOT: path.join(base, "snap.json") };
   delete env.FORGE_DIR;
+  for (const k of ["ANTHROPIC_API_KEY", "CURSOR_API_KEY", "BRAVE_API_KEY"]) delete env[k];
+  env.ANTHROPIC_API_KEY = "sk-ant-test-secret-value";
   const { child, port } = await startServer(env);
   try {
     const url = `http://127.0.0.1:${port}/api/console/add`;
@@ -110,6 +112,18 @@ test("server: add is refused from other sites and without the Console header", {
     assert.equal((await post("/api/console/tool", { name: "agentmemory", on: false })).status, 400, "memory can't be turned off");
     assert.equal((await post("/api/console/linear", { enabled: true })).status, 200);
     assert.equal(JSON.parse(fs.readFileSync(cfgFile, "utf8")).linear.enabled, true);
+    // Keys: status only, never values
+    const st2raw = await (await fetch(`http://127.0.0.1:${port}/api/console/setup`)).text();
+    assert.ok(!st2raw.includes("sk-ant-test-secret-value"), "key value never leaves the server");
+    const st2 = JSON.parse(st2raw);
+    assert.equal(st2.keys.find((k) => k.name === "ANTHROPIC_API_KEY").set, true);
+    assert.equal(st2.keys.find((k) => k.name === "BRAVE_API_KEY").set, false);
+    assert.equal((await post("/api/console/tool", { name: "brave-search", on: true })).status, 200);
+    const st3 = await (await fetch(`http://127.0.0.1:${port}/api/console/setup`)).json();
+    assert.equal(st3.keys.find((k) => k.name === "BRAVE_API_KEY").needed, true, "a switched-on tool flags its missing key");
+    assert.equal((await post("/api/console/key", { name: "PATH" })).status, 400, "only Forge's three keys");
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/console/key`, { method: "POST", headers: json, body: JSON.stringify({ name: "BRAVE_API_KEY" }) })).status, 403);
+
     // Repo names are checked before anything runs
     assert.equal((await post("/api/console/github/clone", { repo: "../../evil" })).status, 400);
     assert.equal((await post("/api/console/github/clone", { repo: "a/b; rm -rf ~" })).status, 400);

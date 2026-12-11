@@ -120,10 +120,17 @@ Write-Host ""
 # --- 1. Your name -------------------------------------------------------------
 
 Write-Host "1 of 2 - Your name" -ForegroundColor White
+# Suggest a real name: your git name, then the account's full name, then the login name.
+$suggestedName = ""
+try { $suggestedName = (& git config --global user.name 2>$null | Out-String).Trim() } catch { }
+if (-not $suggestedName) {
+    try { $suggestedName = ([adsi]("WinNT://$env:USERDOMAIN/$env:USERNAME,user")).FullName } catch { }
+}
+if (-not $suggestedName) { $suggestedName = $env:USERNAME }
 $approver = Ask-Value `
     -Label        "Your name" `
     -Description  "You're the Approver. Forge's agents ask you before anything risky, and your name goes on your own Charter." `
-    -Default      $env:USERNAME `
+    -Default      $suggestedName `
     -CurrentValue $currentName
 
 # --- 2. Projects folder -------------------------------------------------------

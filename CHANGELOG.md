@@ -2,6 +2,11 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.3 (2026-12-11)
+
+- **Keys in Connections:** each API key shows what it's for, whether it's set, and whether a tool you turned on needs it. **Get a key** opens the provider's key page. **Add key** opens a small Terminal or PowerShell window that takes the key with typing hidden, so keys never go through the browser. The Console never shows a key's value.
+- **Windows:** keys are saved as account settings, so Cursor and Claude Code see them without a PowerShell profile.
+
 ## v0.1.2 (2026-12-11)
 
 - **Mac / Linux installer:** with `curl | bash`, Homebrew could swallow the rest of the installer, so Forge setup never finished. The installer now reads itself fully before it starts.

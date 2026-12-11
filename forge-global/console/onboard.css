@@ -54,3 +54,4 @@
 .fo-code { display: flex; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }
 .fo-topbtns { display: flex; gap: 6px; flex-wrap: wrap; }
 .fo-list.flat { max-height: none; overflow: visible; }
+.fo-warn { color: #eb8a57 !important; font-family: var(--font-ui, sans-serif) !important; }

@@ -43,7 +43,7 @@ for you. Say yes. Your computer may ask for your password.
 After that it asks two yes/no extras. Both are fine to skip:
 
 - **Sign in to GitHub?** Lets agents open pull requests. Uses your browser, no token to copy.
-- **Add optional keys?** Only for agents that start on their own. Normal use needs none.
+- **Add optional keys?** Only for agents that start on their own. Normal use needs none. You can also add keys later from the Console: **Connections**, then **Keys**.
 
 ## 3. Add a project in the Console
 

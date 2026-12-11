@@ -59,8 +59,9 @@ node ~/.forge/forge-global/bin/forge-config.mjs set approver "Sam Lee"
 
 ## Optional keys
 
-None are needed for normal use. Run the wizard again and say yes to
-"Add optional keys" to set them, or put them in your shell profile yourself.
+None are needed for normal use. The easy way: Console, **Connections**, **Keys**. Each key says what it's
+for, **Get a key** opens the right page, and **Add key** opens a small window where you paste it (typing
+hidden). The Console only ever shows whether a key is set, never the key.
 
 | Key | Turns on |
 |-----|----------|
