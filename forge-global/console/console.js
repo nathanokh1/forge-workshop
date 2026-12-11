@@ -525,6 +525,9 @@ window.ForgeOnboardAPI = {
   setLinear: (on) => api("/api/console/linear", { enabled: !!on }),
   setTool: (name, on) => api("/api/console/tool", { name, on: !!on }),
   addKey: (name) => api("/api/console/key", { name }),
+  snoozeKey: (name) => api("/api/console/key/snooze", { name }),
+  updateStatus: (fresh) => api("/api/console/update" + (fresh ? "?fresh=1" : "")),
+  applyUpdate: () => api("/api/console/update", {}),
   async openBoard(id) { location.hash = "#board"; if (id) await selectProject(id); },
   openInCursor: (id) => api("/api/console/open", { projectId: id }),
 };

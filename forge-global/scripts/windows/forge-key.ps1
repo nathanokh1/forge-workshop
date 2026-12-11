@@ -40,6 +40,13 @@ foreach ($pf in $profiles) {
 }
 $key = $null
 
+# Remember when (never what), so the Console can remind you to rotate it.
+$configTool = Join-Path $PSScriptRoot "..\..\bin\forge-config.mjs"
+try {
+    & node $configTool set "keys.$Name.savedAt" ((Get-Date).ToUniversalTime().ToString("o")) 2>$null
+    & node $configTool set "keys.$Name.snoozedUntil" "" 2>$null
+} catch { }
+
 Write-Host ""
 Write-Host "  Saved." -ForegroundColor Green
 Write-Host "  Restart Cursor or Claude Code so they pick it up, then press Refresh in the Console."

@@ -123,6 +123,11 @@ test("server: add is refused from other sites and without the Console header", {
     assert.equal(st3.keys.find((k) => k.name === "BRAVE_API_KEY").needed, true, "a switched-on tool flags its missing key");
     assert.equal((await post("/api/console/key", { name: "PATH" })).status, 400, "only Forge's three keys");
     assert.equal((await fetch(`http://127.0.0.1:${port}/api/console/key`, { method: "POST", headers: json, body: JSON.stringify({ name: "BRAVE_API_KEY" }) })).status, 403);
+    assert.equal((await post("/api/console/key/snooze", { name: "ANTHROPIC_API_KEY" })).status, 200);
+    assert.ok(JSON.parse(fs.readFileSync(cfgFile, "utf8")).keys.ANTHROPIC_API_KEY.snoozedUntil);
+    const up = await (await fetch(`http://127.0.0.1:${port}/api/console/update`)).json();
+    assert.ok(up.current, "update check reports your version");
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/console/update`, { method: "POST", headers: json, body: "{}" })).status, 403, "update needs the Console header");
 
     // Repo names are checked before anything runs
     assert.equal((await post("/api/console/github/clone", { repo: "../../evil" })).status, 400);
@@ -175,4 +180,34 @@ test("forge-release picks the newest real version tag", async () => {
   const { newestTag } = await import("../bin/forge-release.mjs");
   assert.equal(newestTag(["v0.9.0", "v0.10.0", "v0.10.0-rc", "v0.2.1", "junk"]), "v0.10.0");
   assert.equal(newestTag([]), "");
+});
+
+test("release notes: plain words for each release between yours and the newest", async () => {
+  const { parseReleaseNotes } = await import("../bin/forge-release.mjs");
+  const md = "# Changelog\n\n## v0.1.3 (2026-12-11)\n\n### In plain words\n\n- Keys **in** the `Console`.\n\n### Details\n\n- tech\n\n" +
+    "## v0.1.2 (2026-12-10)\n\n### In plain words\n\n- Faster Mac install.\n\n## v0.1.1\n\n- old\n";
+  const r = parseReleaseNotes(md, "v0.1.1", "v0.1.3");
+  assert.deepEqual(r.map((x) => x.version), ["v0.1.3", "v0.1.2"]);
+  assert.deepEqual(r[0].notes, ["Keys in the Console."], "markdown stripped, details left out");
+  assert.equal(r[0].date, "2026-12-11");
+  assert.deepEqual(parseReleaseNotes(md, "v0.1.3", "v0.1.3"), [], "nothing newer than yours");
+});
+
+test("keys: rotate reminder by the date saved, never the value", async () => {
+  const { keyStatus } = await import("../console/lib/keys.mjs");
+  const now = Date.parse("2026-12-11T00:00:00Z");
+  const env = { ANTHROPIC_API_KEY: "x", CURSOR_API_KEY: "y", BRAVE_API_KEY: "z" };
+  const day = 86400000;
+  const cfg = { keys: {
+    ANTHROPIC_API_KEY: { savedAt: new Date(now - 100 * day).toISOString() },
+    CURSOR_API_KEY: { savedAt: new Date(now - 10 * day).toISOString() },
+    BRAVE_API_KEY: { snoozedUntil: new Date(now + 5 * day).toISOString() } } };
+  const k = Object.fromEntries(keyStatus([], env, cfg, now).map((x) => [x.name, x]));
+  assert.equal(k.ANTHROPIC_API_KEY.rotateDue, true, "older than 90 days");
+  assert.equal(k.ANTHROPIC_API_KEY.ageDays, 100);
+  assert.equal(k.CURSOR_API_KEY.rotateDue, false);
+  assert.equal(k.BRAVE_API_KEY.rotateDue, false, "snoozed");
+  assert.equal(keyStatus([], env, {}, now)[0].rotateDue, true, "no date known: suggest rotating");
+  assert.equal(keyStatus([], {}, {}, now)[0].rotateDue, false, "not set: nothing to rotate");
+  assert.ok(!JSON.stringify(keyStatus([], env, cfg, now)).includes('"x"'));
 });

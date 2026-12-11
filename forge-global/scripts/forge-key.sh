@@ -39,6 +39,11 @@ cat "$TMP" > "$RC"
 rm -f "$TMP"
 KEY=""; ESCAPED=""
 
+# Remember when (never what), so the Console can remind you to rotate it.
+CONFIG_TOOL="$(cd "$(dirname "$0")/.." && pwd)/bin/forge-config.mjs"
+node "$CONFIG_TOOL" set "keys.$NAME.savedAt" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 2>/dev/null || true
+node "$CONFIG_TOOL" set "keys.$NAME.snoozedUntil" "" 2>/dev/null || true
+
 echo ""
 echo "  Saved to $RC."
 echo "  Restart Cursor or Claude Code so they pick it up, then press Refresh in the Console."

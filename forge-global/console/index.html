@@ -45,6 +45,7 @@
             </div>
             <div class="fc-sync" id="fc-sync"></div>
             <div class="fo-topbtns">
+              <button class="fc-btn small go" type="button" id="fo-update" data-fo="update" hidden>Update</button>
               <button class="fc-btn small go" type="button" data-fo="add">+ Add project</button>
               <button class="fc-btn small" type="button" data-fo="connections">Connections</button>
               <button class="fc-btn small" type="button" data-fo="how">How it works</button>
@@ -73,7 +74,7 @@
   <script src="/onboard.js"></script>
   <script>
     window.ForgeConsole && window.ForgeConsole.mount();
-    window.ForgeOnboard && window.ForgeOnboard.maybeTour();
+    window.ForgeOnboard && window.ForgeOnboard.init();
   </script>
 </body>
 </html>
