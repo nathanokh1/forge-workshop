@@ -31,41 +31,57 @@ $HERE         = (Get-Location).Path
 
 # --- Symlink capability check ------------------------------------------------
 function Test-SymlinkSupport {
+    # "newitem": PowerShell can make symlinks (admin, or PowerShell 7 with Developer Mode).
+    # "mklink":  only cmd's mklink can (Windows PowerShell 5.1 with Developer Mode, no admin).
+    # "none":    no symlinks; folders use junctions and files are copied.
     $testLink   = Join-Path $env:TEMP "forge_symlink_test"
-    $testTarget = Join-Path $env:TEMP "forge_symlink_target"
-    New-Item -ItemType Directory -Force -Path $testTarget | Out-Null
+    $testTarget = Join-Path $env:TEMP "forge_symlink_target.txt"
+    Set-Content -Path $testTarget -Value "x"
+    $mode = "none"
     try {
         New-Item -ItemType SymbolicLink -Path $testLink -Target $testTarget -ErrorAction Stop | Out-Null
-        Remove-Item $testLink   -Force -ErrorAction SilentlyContinue
-        Remove-Item $testTarget -Force -ErrorAction SilentlyContinue
-        return $true
+        $mode = "newitem"
     } catch {
-        Remove-Item $testTarget -Force -ErrorAction SilentlyContinue
-        return $false
+        cmd /c mklink "`"$testLink`"" "`"$testTarget`"" 2>&1 | Out-Null
+        if ((Get-Item -LiteralPath $testLink -Force -ErrorAction SilentlyContinue).LinkType -eq "SymbolicLink") { $mode = "mklink" }
     }
+    if (Test-Path -LiteralPath $testLink) { [IO.File]::Delete($testLink) }
+    Remove-Item $testTarget -Force -ErrorAction SilentlyContinue
+    return $mode
 }
 
-$SymlinksAvailable = Test-SymlinkSupport
+$SymlinkMode = Test-SymlinkSupport
+$SymlinksAvailable = $SymlinkMode -ne "none"
 
-# --- Link helpers ------------------------------------------------------------
+function New-ForgeFileLink([string]$LinkPath, [string]$Target) {
+    if ($SymlinkMode -eq "newitem") { New-Item -ItemType SymbolicLink -Path $LinkPath -Target $Target | Out-Null }
+    elseif ($SymlinkMode -eq "mklink") { cmd /c mklink "`"$LinkPath`"" "`"$Target`"" | Out-Null }
+    else { Copy-Item -Path $Target -Destination $LinkPath -Force }
+}
+
 function New-ForgeLink {
     param(
         [string]$LinkPath,
         [string]$Target,
         [switch]$IsFile
     )
-    if (Test-Path $LinkPath) { return }
-    if ($IsFile) {
-        if ($SymlinksAvailable) {
-            New-Item -ItemType SymbolicLink -Path $LinkPath -Target $Target | Out-Null
-        } else {
-            Copy-Item -Path $Target -Destination $LinkPath -Force
+    if (Test-Path $LinkPath) {
+        # An old copy of a Forge file becomes a link once links work, if it's unchanged.
+        $item = Get-Item -LiteralPath $LinkPath -Force
+        if ($IsFile -and $SymlinksAvailable -and -not $item.LinkType -and (Test-Path $Target) -and
+            (Get-FileHash -LiteralPath $LinkPath).Hash -eq (Get-FileHash -LiteralPath $Target).Hash) {
+            [IO.File]::Delete($LinkPath)
+            New-ForgeFileLink $LinkPath $Target
         }
+        return
+    }
+    if ($IsFile) {
+        New-ForgeFileLink $LinkPath $Target
     } else {
-        if ($SymlinksAvailable) {
+        if ($SymlinkMode -eq "newitem") {
             New-Item -ItemType SymbolicLink -Path $LinkPath -Target $Target | Out-Null
         } else {
-            # Junctions work for directories without Developer Mode
+            # Junctions work for folders without admin or Developer Mode
             cmd /c mklink /J "`"$LinkPath`"" "`"$Target`"" | Out-Null
         }
     }

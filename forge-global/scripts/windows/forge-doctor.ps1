@@ -163,22 +163,38 @@ if ($ProjectRoot) {
 Write-Host ""
 Write-Host "Connections" -ForegroundColor White
 
-foreach ($k in @(
-    @{ Name = "GitHub token";    Var = "GITHUB_TOKEN";        Req = $true },
-    @{ Name = "Brave Search";    Var = "BRAVE_API_KEY";       Req = $true },
-    @{ Name = "Projects folder"; Var = "YOUR_PROJECTS_PATH";  Req = $true },
-    @{ Name = "Cursor API";      Var = "CURSOR_API_KEY";      Req = $false },
-    @{ Name = "Anthropic API";   Var = "ANTHROPIC_API_KEY";   Req = $false }
-)) {
-    $val = [Environment]::GetEnvironmentVariable($k.Var)
-    if (-not $val) { $val = (Get-Item "env:$($k.Var)" -ErrorAction SilentlyContinue).Value }
-    if ($val) {
-        Report $k.Name "ok" "configured"
-    } elseif ($k.Req) {
-        Report $k.Name "fail" "not set" "forge-first-run, then restart Cursor"
-    } else {
-        Report $k.Name "warn" "not set (optional)"
-    }
+function Get-EnvValue([string]$Name) {
+    $v = [Environment]::GetEnvironmentVariable($Name)
+    if (-not $v) { $v = [Environment]::GetEnvironmentVariable($Name, "User") }
+    return $v
+}
+$FORGE_GLOBAL = Join-Path $FORGE_DIR "forge-global"
+$configTool = Join-Path $FORGE_GLOBAL "bin\forge-config.mjs"
+$mcpTool = Join-Path $FORGE_GLOBAL "bin\forge-mcp.mjs"
+function Get-ForgeSetting([string]$Key) { try { (& node $configTool get $Key 2>$null | Out-String).Trim() } catch { "" } }
+
+# Projects folder: config.json first (the setup wizard writes it there)
+$projectsPath = Get-ForgeSetting "projectsPath"
+if (-not $projectsPath) { $projectsPath = Get-EnvValue "YOUR_PROJECTS_PATH" }
+if ($projectsPath -and (Test-Path $projectsPath)) { Report "Projects folder" "ok" $projectsPath }
+elseif ($projectsPath) { Report "Projects folder" "fail" "$projectsPath doesn't exist" "forge-first-run -Reconfigure" }
+else { Report "Projects folder" "fail" "not set" "forge-first-run" }
+
+# GitHub: signed in with gh, or a token
+$ghOk = $false
+if (Get-Command gh -ErrorAction SilentlyContinue) { & gh auth status 2>$null | Out-Null; $ghOk = ($LASTEXITCODE -eq 0) }
+if ($ghOk) { Report "GitHub" "ok" "signed in (gh)" }
+elseif (Get-EnvValue "GITHUB_TOKEN") { Report "GitHub" "ok" "token set" }
+else { Report "GitHub" "warn" "not signed in (optional)" "gh auth login --web" }
+
+# Keys only matter for the tools that use them
+$toolsOn = ""
+try { $toolsOn = (& node $mcpTool list 2>$null | Out-String) } catch { }
+$braveOn = $toolsOn -match "(?m)^on\s+brave-search"
+if ($braveOn -and -not (Get-EnvValue "BRAVE_API_KEY")) { Report "Brave Search" "warn" "turned on but BRAVE_API_KEY isn't set" "forge-first-run -Reconfigure" }
+elseif ($braveOn) { Report "Brave Search" "ok" "configured" }
+foreach ($k in @(@{ Name = "Cursor API"; Var = "CURSOR_API_KEY" }, @{ Name = "Anthropic API"; Var = "ANTHROPIC_API_KEY" })) {
+    if (Get-EnvValue $k.Var) { Report $k.Name "ok" "configured" } else { Report $k.Name "warn" "not set (optional)" }
 }
 
 # --- Memory -----------------------------------------------------------------

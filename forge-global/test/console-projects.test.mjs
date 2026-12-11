@@ -88,6 +88,27 @@ test("server: add is refused from other sites and without the Console header", {
     const ok = await fetch(url, { method: "POST", headers: { ...json, "X-Forge-Console": "1", Origin: `http://127.0.0.1:${port}` }, body });
     assert.equal(ok.status, 200, await ok.clone().text());
     assert.ok(fs.existsSync(path.join(projects, "notes", "memory", "ops", "project.json")));
+    assert.ok((await ok.json()).projectId, "returns the new project's id so the Console can open it");
+
+    // Setup screen data
+    const st = await (await fetch(`http://127.0.0.1:${port}/api/console/setup`)).json();
+    assert.equal(st.local, true);
+    assert.ok(st.tools.find((t) => t.name === "agentmemory" && t.on && t.locked));
+    assert.ok(!st.tools.some((t) => t.name === "linear"), "Linear is an account, not a tool switch");
+    assert.equal(st.linear.enabled, false);
+
+    const post = (p, b, extra = {}) => fetch(`http://127.0.0.1:${port}${p}`, { method: "POST", headers: { ...json, "X-Forge-Console": "1", ...extra }, body: JSON.stringify(b) });
+    const cfgFile = path.join(forgeDir, "config.json");
+    // Switches need the Console header, like every action
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/console/tool`, { method: "POST", headers: json, body: JSON.stringify({ name: "filesystem", on: true }) })).status, 403);
+    assert.equal((await post("/api/console/tool", { name: "filesystem", on: true })).status, 200);
+    assert.deepEqual(JSON.parse(fs.readFileSync(cfgFile, "utf8")).mcp.enable, ["filesystem"]);
+    assert.equal((await post("/api/console/tool", { name: "agentmemory", on: false })).status, 400, "memory can't be turned off");
+    assert.equal((await post("/api/console/linear", { enabled: true })).status, 200);
+    assert.equal(JSON.parse(fs.readFileSync(cfgFile, "utf8")).linear.enabled, true);
+    // Repo names are checked before anything runs
+    assert.equal((await post("/api/console/github/clone", { repo: "../../evil" })).status, 400);
+    assert.equal((await post("/api/console/github/clone", { repo: "a/b; rm -rf ~" })).status, 400);
   } finally {
     child.kill();
   }

@@ -2,6 +2,16 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.1 (2026-12-11)
+
+- **Walkthrough:** the Console shows a short tour the first time it opens. Press **?** to see it again.
+- **+ Add project:** add a folder from this computer, or copy one of your GitHub repos and add Forge to it, in one click.
+- **Connections:** see and change what's linked: GitHub sign-in, Linear, and agent tools (powerful ones ask before turning on).
+- **How it works:** what Forge does and what each Console room is for.
+- **Chat:** the `forge-projects` skill works in every Claude Code folder. Say "add this to Forge", or ask how to add a project.
+- **Windows:** rules and agents are now real links without admin when Developer Mode is on (they were copies). Old copies turn into links on the next forge-init.
+- **Windows:** forge-doctor reads your projects folder from config.json, accepts a GitHub sign-in, and treats Brave as optional.
+
 ## v0.1.0 (2026-12-10)
 
 First public release.

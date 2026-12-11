@@ -52,6 +52,21 @@ export function writeGlobalMcp(file = configPath()) {
   return true;
 }
 
+/** Turn one server on or off in config.json and rebuild mcp.json. */
+export function setServer(name, turnOn) {
+  setList(name, turnOn);
+  writeGlobalMcp();
+}
+
+/** Every known server with its label and whether it's on, for the Console. */
+export function listServers(config = readJson(configPath(), {})) {
+  const catalog = readJson(CATALOG, { servers: {} });
+  const on = new Set(enabledServers(catalog, config));
+  return Object.entries(catalog.servers).map(([name, s]) => ({
+    name, label: s.label || name, about: s.about || "", on: on.has(name), power: !!s.power, locked: !!s.locked,
+  }));
+}
+
 function setList(name, turnOn) {
   const file = configPath();
   const config = readJson(file, {});

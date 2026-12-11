@@ -21,6 +21,7 @@ import {
   writeSnapshot,
 } from "./lib/snapshot.mjs";
 import { checkCandidate, listCandidates, openInCursor, runForgeInit } from "./lib/projects.mjs";
+import { cloneRepo, githubLogin, githubRepos, setLinear, setTool, setupState } from "./lib/setup.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FORGE_CONSOLE_PORT || 8771);
@@ -105,6 +106,16 @@ function localAction(req) {
   if (req.headers["x-forge-console"] !== "1") return "Missing Console header.";
   if (!String(req.headers["content-type"] || "").startsWith("application/json")) return "Expected JSON.";
   return "";
+}
+
+/** Rebuild the snapshot from fresh config (forge-init just registered a project) and return that project's id. */
+async function rebuildAndFind(dir) {
+  const { data: config } = findForgeConfig();
+  const snap = await buildSnapshot({ config });
+  writeSnapshot(snap, SNAPSHOT_FILE);
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const added = (snap.projects || []).find((x) => x.path && real(x.path) === real(dir));
+  return added ? added.id : "";
 }
 
 function projectList(snap) {
@@ -290,10 +301,49 @@ export function createConsoleServer() {
         if (!check.ok) { send(res, 400, { error: check.error }); return; }
         const result = await runForgeInit(check.dir);
         if (!result.ok) { send(res, 500, { error: "forge-init did not finish.", output: result.output }); return; }
-        const snap = await buildSnapshot({ config });
-        writeSnapshot(snap, SNAPSHOT_FILE);
-        const added = (snap.projects || []).find((x) => x.path === check.dir);
-        send(res, 200, { ok: true, projectId: added ? added.id : "" });
+        send(res, 200, { ok: true, projectId: await rebuildAndFind(check.dir) });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Bad request." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/console/setup") {
+      const { data: config } = findForgeConfig();
+      send(res, 200, setupState(config, process.env, LOOPBACK));
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/console/github/repos") {
+      if (!LOOPBACK) { send(res, 403, { error: "Only available when the Console runs on this computer." }); return; }
+      try {
+        const { data: config } = findForgeConfig();
+        send(res, 200, { repos: githubRepos(config) });
+      } catch (err) {
+        send(res, 400, { error: err.message });
+      }
+      return;
+    }
+
+    const LOCAL_POSTS = ["/api/console/github/clone", "/api/console/github/login", "/api/console/linear", "/api/console/tool"];
+    if (req.method === "POST" && LOCAL_POSTS.includes(url.pathname)) {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const body = await readBody(req);
+        const { data: config } = findForgeConfig();
+        if (url.pathname.endsWith("/clone")) {
+          const r = await cloneRepo(body.repo, config);
+          send(res, 200, { ok: true, projectId: await rebuildAndFind(r.dir) });
+        } else if (url.pathname.endsWith("/login")) {
+          send(res, 200, githubLogin());
+        } else if (url.pathname.endsWith("/linear")) {
+          setLinear(body.enabled === true);
+          send(res, 200, { ok: true });
+        } else {
+          setTool(String(body.name || ""), body.on === true);
+          send(res, 200, { ok: true });
+        }
       } catch (err) {
         send(res, 400, { error: err.message || "Bad request." });
       }

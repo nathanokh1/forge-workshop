@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/console.css" />
+  <link rel="stylesheet" href="/onboard.css" />
 </head>
 <body>
   <div class="fc" id="fc-root" data-theme="dark">
@@ -43,6 +44,12 @@
               <span id="fc-clock">--:--:--</span>
             </div>
             <div class="fc-sync" id="fc-sync"></div>
+            <div class="fo-topbtns">
+              <button class="fc-btn small go" type="button" data-fo="add">+ Add project</button>
+              <button class="fc-btn small" type="button" data-fo="connections">Connections</button>
+              <button class="fc-btn small" type="button" data-fo="how">How it works</button>
+              <button class="fc-btn small ghost" type="button" data-fo="tour" aria-label="Show the walkthrough" title="Walkthrough">?</button>
+            </div>
             <button class="fc-themebtn" id="fc-theme" type="button" data-act="theme" aria-label="Switch to light mode">
               Light
             </button>
@@ -63,8 +70,10 @@
     crossorigin="anonymous"
   ></script>
   <script src="/console.js"></script>
+  <script src="/onboard.js"></script>
   <script>
     window.ForgeConsole && window.ForgeConsole.mount();
+    window.ForgeOnboard && window.ForgeOnboard.maybeTour();
   </script>
 </body>
 </html>
