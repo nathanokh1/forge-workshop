@@ -11,9 +11,8 @@
     ["Overview", true, "Where the project stands: milestones, what's in progress, and changes waiting."],
     ["Board", true, "Cards by status. Drag a card to move it. Uses your local board, or Linear if you turn it on."],
     ["Flows", true, "Diagrams of how the app works, drawn by your agent as it builds."],
-    ["Library", true, "Search everything in the project in plain words."],
+    ["Library", true, "Articles, the Glossary of terms, and search across everything in plain words."],
     ["Features", false, "Every piece of the app and whether it works yet."],
-    ["Glossary", false, "The project's own words and what they mean."],
     ["Changes", true, "Changes you've asked for that are waiting for the agent."],
   ];
 
@@ -107,7 +106,7 @@
       },
       () => head("Your Console", "Each project gets these rooms. Click one any time.") +
         '<div class="fo-tabs">' + TABS.filter((t) => t[1]).map((t) => "<div><b>" + t[0] + "</b><span>" + t[2] + "</span></div>").join("") + "</div>" +
-        '<p class="fo-note">Library is always there. Features and Glossary show up when a project has them. <a href="#" data-fo-act="go" data-v="how">How it works</a> has the full list, and <a href="#" data-fo-act="go" data-v="connections">Connections</a> links GitHub, Linear and agent tools.</p>',
+        '<p class="fo-note">The Library holds the articles and the Glossary. Features shows up when a project has it. <a href="#" data-fo-act="go" data-v="how">How it works</a> has the full list, and <a href="#" data-fo-act="go" data-v="connections">Connections</a> links GitHub, Linear and agent tools.</p>',
     ];
     const n = steps.length, i = Math.min(UI.step, n - 1);
     const dots = '<div class="fo-dots" aria-label="Step ' + (i + 1) + " of " + n + '">' + steps.map((_, k) => '<i class="' + (k === i ? "on" : k < i ? "past" : "") + '"></i>').join("") + "</div>";

@@ -2,6 +2,17 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.7 (2026-12-11)
+
+### In plain words
+
+- The Glossary moved into the Library. The Library now has two views: Articles and Glossary, with every term from A to Z.
+
+### Details
+
+- **Library:** **Articles** and **Glossary** views. The Glossary lists the Guide's terms and every project's own terms A to Z, with a letter bar and an "All projects / This project" filter. Search results for a term jump to it in the Glossary.
+- The separate Glossary room is gone. Old links to it open the Library's Glossary.
+
 ## v0.1.6 (2026-12-11)
 
 ### In plain words

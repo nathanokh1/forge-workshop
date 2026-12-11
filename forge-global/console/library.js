@@ -173,7 +173,43 @@ window.ForgeLibrary = (() => {
   const TYPE_LABEL = { all: "Everything", Article: "Articles", Feature: "Features", Term: "Terms", Flow: "Flows", Card: "Cards" };
   const TRY = ["how do I add a project", "what is MCP", "api keys", "how does memory work", "update forge", "what is a context window"];
   const SECTIONS = ["Getting set up", "How Forge works", "Learn AI"];
-  const st = { q: "", scope: "all", type: "all", article: "" };
+  const st = { q: "", scope: "all", type: "all", article: "", view: "articles", gscope: "all", term: "" };
+  const slug = (s) => "term-" + norm(s).trim().replace(/\s+/g, "-");
+
+  /* ---------- glossary (all projects' terms, A to Z) ---------- */
+  function glossaryView(data, projectId) {
+    const terms = [], seen = new Set();
+    let decisions = null;
+    for (const p of data.projects || []) {
+      if (st.gscope === "this" && p.id !== projectId) continue;
+      for (const t of ((p.content || {}).tabs || []).filter((x) => x.kind === "glossary")) {
+        if (!decisions && t.decisions && Array.isArray(t.decisions.items) && (st.gscope === "this" || p.id === "forge-guide")) decisions = t.decisions;
+        const color = (kind) => { const m = (t.kinds || []).find((k) => String(kind || "").indexOf(k.match) === 0); return m && /^#[0-9a-f]{3,8}$/i.test(m.color) ? m.color : "var(--muted)"; };
+        for (const term of t.terms || []) {
+          const key = norm(term.name) + "|" + p.id;
+          if (!term.name || seen.has(key)) continue;
+          seen.add(key);
+          terms.push({ term, project: p, color: color(term.kind) });
+        }
+      }
+    }
+    terms.sort((a, b) => a.term.name.localeCompare(b.term.name, undefined, { sensitivity: "base" }));
+    const letterOf = (n) => { const c = n.trim().charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
+    const groups = new Map();
+    for (const x of terms) { const L = letterOf(x.term.name); if (!groups.has(L)) groups.set(L, []); groups.get(L).push(x); }
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("");
+    const chip = (v, label) => '<button class="fc-chip ' + (st.gscope === v ? "on" : "") + '" data-act="lib-gscope" data-v="' + v + '">' + label + "</button>";
+    const bold = (x) => esc(x).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+    return '<div class="fc-tcontrols"><div class="fc-chips">' + chip("all", "All projects") + chip("this", "This project") + "</div>" +
+      '<div class="fc-letters">' + letters.map((L) => groups.has(L) ? '<button class="fc-letter" data-act="lib-letter" data-v="' + L + '">' + L + "</button>" : '<span class="fc-letter off">' + L + "</span>").join("") + "</div></div>" +
+      (decisions ? '<div class="fc-decisions"><h3>' + esc(decisions.title || "Good to know") + "</h3><ul>" + decisions.items.map((x) => "<li>" + bold(x) + "</li>").join("") + "</ul></div>" : "") +
+      (terms.length ? [...groups.keys()].sort((a, b) => letters.indexOf(a) - letters.indexOf(b)).map((L) =>
+        '<h3 class="fc-sec fc-gletter" id="letter-' + L + '">' + L + '</h3><div class="fc-gl">' + groups.get(L).map((x) =>
+          '<div class="fc-term" id="' + slug(x.term.name) + '"><h4>' + esc(x.term.name) + '</h4><div class="use"><span style="color:' + x.color + '">' + esc(x.term.kind || "") + "</span>" +
+          (st.gscope === "all" ? ' <span class="fc-tag">' + esc(x.project.name) + "</span>" : "") + "</div><p>" + esc(x.term.text || "") + "</p>" +
+          (x.term.aka && x.term.aka.length ? '<p class="fc-aka">Also called: ' + esc(x.term.aka.join(", ")) + "</p>" : "") + "</div>").join("") + "</div>").join("")
+        : '<p class="fc-empty">' + (st.gscope === "this" ? "This project has no glossary yet. Your agent adds terms as the project grows." : "No terms yet.") + "</p>");
+  }
 
   function articleView(data) {
     const a = (data.articles || []).find((x) => x.id === st.article);
@@ -207,6 +243,8 @@ window.ForgeLibrary = (() => {
       const e = r.e;
       const open = e.article
         ? '<button class="fc-linkbtn" data-act="lib-article" data-v="' + esc(e.article) + '">Read →</button>'
+        : e.type === "Term"
+        ? '<button class="fc-linkbtn" data-act="lib-term" data-v="' + esc(slug(e.title)) + '">In the Glossary →</button>'
         : '<button class="fc-linkbtn" data-act="lib-open" data-p="' + esc(e.project.id) + '" data-go="' + esc(e.go) + '">Open in ' + esc(e.project.name) + " →</button>";
       return '<article class="fc-card fc-res"><div class="ch"><h4>' + highlight(e.title, r.marks) + "</h4>" +
         '<div class="fc-tags"><span class="fc-tag">' + esc(e.project.name) + '</span><span class="fc-tag st" style="color:var(--accent)">' + esc(e.type) + "</span>" +
@@ -224,9 +262,16 @@ window.ForgeLibrary = (() => {
           '<div class="fc-chips">' + TYPES.map((t) => chip("type", t, TYPE_LABEL[t])).join("") + "</div></div>" +
           '<p class="fc-hint">' + res.length + " result" + (res.length === 1 ? "" : "s") + ' for "' + esc(st.q) + '"</p>' +
           (res.length ? '<div class="fc-cards">' + res.map(card).join("") + "</div>" : '<p class="fc-empty">Nothing found. Try fewer words, or another way of saying it.</p>')
-        : '<div class="fc-chips" style="margin-bottom:8px"><span class="fc-label" style="margin-right:6px">Try</span>' +
-          TRY.map((t) => '<button class="fc-chip" data-act="lib-try" data-v="' + esc(t) + '">' + esc(t) + "</button>").join("") + "</div>" + browse(data));
+        : '<div class="fc-libtabs"><button class="' + (st.view !== "glossary" ? "on" : "") + '" data-act="lib-view" data-v="articles">Articles</button>' +
+          '<button class="' + (st.view === "glossary" ? "on" : "") + '" data-act="lib-view" data-v="glossary">Glossary</button></div>' +
+          (st.view === "glossary" ? glossaryView(data, ctx.projectId)
+            : '<div class="fc-chips" style="margin-bottom:8px"><span class="fc-label" style="margin-right:6px">Try</span>' +
+              TRY.map((t) => '<button class="fc-chip" data-act="lib-try" data-v="' + esc(t) + '">' + esc(t) + "</button>").join("") + "</div>" + browse(data)));
     if (keep) { const el = document.getElementById("fc-libq"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    if (st.term) {
+      const el = document.getElementById(st.term); st.term = "";
+      if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("fc-flash"); setTimeout(() => el.classList.remove("fc-flash"), 1600); }
+    }
   }
-  return { render, state: st, search, md };
+  return { render, state: st, search, md, slug };
 })();

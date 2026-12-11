@@ -19,8 +19,8 @@ The Console runs on your computer at `http://127.0.0.1:8771`. Your Forge version
 - **Overview:** where the project stands: milestones, what's in progress, and what needs you.
 - **Board:** cards by status. Drag a card to move it. It's your local board, or Linear if you turned it on.
 - **Flows:** diagrams of how the app works, drawn by your agent as it builds.
-- **Library:** search everything in plain words, across all your projects and this Guide.
-- **Features** and **Glossary:** show up when a project has them. What the app does, and the project's own words.
+- **Library:** two views. **Articles** to read, and the **Glossary**: every term A to Z, the Guide's AI words plus each project's own. Search covers both, across all your projects.
+- **Features:** shows up when a project has it. What the app does and whether each part works yet.
 - **Changes:** changes you've asked for that are waiting for the agent.
 
 ## Along the top

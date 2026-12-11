@@ -66,7 +66,9 @@ function currentPhase() {
   return names[names.length - 1] || "";
 }
 const short = (n) => (n || "").split(":")[0];
-const tabs = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && /^[a-z0-9-]+$/i.test(t.id || "") && !["overview", "board", "flows", "changes"].includes(t.id)) : []);
+// Glossary tabs live inside the Library now, so they don't get a room of their own.
+const tabs = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind !== "glossary" && /^[a-z0-9-]+$/i.test(t.id || "") && !["overview", "board", "flows", "library", "changes"].includes(t.id)) : []);
+const glossaryIds = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind === "glossary").map((t) => t.id) : []).concat(["glossary"]);
 const changes = () => live().filter((i) => i.labels.includes("Change"));
 const needsYou = () => live().filter((i) => !isDone(i) && (isReview(i.status) || i.labels.includes("Decision")));
 
@@ -109,7 +111,12 @@ function renderNav() {
 }
 function route() {
   if (!mounted) return;
-  const h = (location.hash || "#overview").slice(1);
+  let h = (location.hash || "#overview").slice(1);
+  if (glossaryIds().includes(h)) {
+    // Old Glossary links open the Library's Glossary.
+    Object.assign(window.ForgeLibrary.state, { view: "glossary", q: "", article: "" });
+    history.replaceState(history.state, "", "#library"); h = "library";
+  }
   S.view = views().includes(h) ? h : S.projects.length || !S.welcome ? "overview" : "projects";
   render();
 }
@@ -570,6 +577,10 @@ document.addEventListener("click", async (e) => {
   else if (a === "lib") { window.ForgeLibrary.state[t.dataset.k] = t.dataset.v; render(); }
   else if (a === "lib-try") { Object.assign(window.ForgeLibrary.state, { q: t.dataset.v, article: "" }); render(); }
   else if (a === "lib-article") { window.ForgeLibrary.state.article = t.dataset.v; render(); }
+  else if (a === "lib-view") { Object.assign(window.ForgeLibrary.state, { view: t.dataset.v, q: "", article: "" }); render(); }
+  else if (a === "lib-gscope") { window.ForgeLibrary.state.gscope = t.dataset.v; render(); }
+  else if (a === "lib-letter") { const g = document.getElementById("letter-" + t.dataset.v); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  else if (a === "lib-term") { Object.assign(window.ForgeLibrary.state, { view: "glossary", gscope: "all", q: "", article: "", term: t.dataset.v }); render(); }
   else if (a === "lib-back") { window.ForgeLibrary.state.article = ""; render(); }
   else if (a === "lib-open") { if (t.dataset.p !== S.projectId) await selectProject(t.dataset.p); location.hash = "#" + t.dataset.go; }
   else if (a === "add-project") { if (!S.adding) addProject(t.dataset.path); }
