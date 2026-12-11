@@ -85,6 +85,17 @@ Press **?** in the Console any time to see the walkthrough again.
 
 Ask your agent *"What's the first rule of your Charter?"* With Forge on, it quotes it.
 
+## Opening the Console again
+
+Closed it? It's easy to get back:
+
+- **Mac:** open **Forge Console** from Launchpad, or press Cmd+Space and type *Forge*. Drag it to your Dock to keep it handy.
+- **Windows:** the **Forge Console** icon on your desktop or in the Start menu.
+- **Any browser:** go to **http://127.0.0.1:8771** and bookmark it.
+- **Terminal:** `forge-console`
+
+The Console shows your Forge version at the top.
+
 ## Every day after that
 
 - Open the Console any time: `forge-console`

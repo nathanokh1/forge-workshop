@@ -2,6 +2,22 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.6 (2026-12-11)
+
+### In plain words
+
+- On a Mac, Forge Console is now an app: find it in Launchpad or by searching for Forge.
+- The Console shows your Forge version at the top.
+- Updating from the terminal now restarts the Console too, so you see the new version right away.
+
+### Details
+
+- **Mac app:** `Forge Console.app` in `~/Applications`, made by the installer and by your next update. Opening it starts the Console if needed and opens it in your browser. `forge-uninstall` removes it.
+- **Version** readout in the Console's top bar.
+- **forge-update** asks a running Console to restart after updating (new `/api/console/restart`, local-only).
+- **Releases are tagged automatically** when VERSION changes on main, after the tests pass (GitHub Actions). No manual tag step.
+- QUICKSTART and the Guide explain how to open the Console again.
+
 ## v0.1.5 (2026-12-11)
 
 ### In plain words

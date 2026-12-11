@@ -272,6 +272,8 @@
 
   async function checkUpdate(fresh) {
     try { UI.upd = await API().updateStatus(fresh); } catch (e) { UI.upd = null; }
+    const vEl = document.getElementById("fo-version");
+    if (vEl && UI.upd && UI.upd.current) vEl.textContent = UI.upd.current;
     const b = document.getElementById("fo-update");
     if (b) { b.hidden = !(UI.upd && UI.upd.available); if (UI.upd && UI.upd.available) b.textContent = "Update to " + UI.upd.latest; }
     return UI.upd;

@@ -202,6 +202,9 @@ if [ -d "$FORGE_DIR/forge-global/skills/forge-projects" ] && [ ! -e "$HOME/.clau
   ln -s "$FORGE_DIR/forge-global/skills/forge-projects" "$HOME/.claude/skills/forge-projects"
 fi
 
+# Mac: a Forge Console app in ~/Applications (Launchpad, Spotlight, Dock).
+if [ "$OS" = "macos" ]; then bash "$FORGE_DIR/forge-global/scripts/forge-mac-app.sh" || true; fi
+
 echo "✓ Forge machine setup complete"
 echo ""
 echo "Starting first-run setup wizard..."

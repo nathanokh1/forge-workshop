@@ -5,7 +5,14 @@ summary: A tour of the rooms in each project, and the buttons along the top.
 minutes: 2
 ---
 
-The Console runs on your computer at `http://127.0.0.1:8771`. Open it with `forge-console`, or the desktop shortcut.
+The Console runs on your computer at `http://127.0.0.1:8771`. Your Forge version shows at the top.
+
+## Opening it
+
+- **Mac:** **Forge Console** in Launchpad, or Cmd+Space and type *Forge*.
+- **Windows:** the **Forge Console** icon on your desktop or in the Start menu.
+- **Any browser:** **http://127.0.0.1:8771**. Bookmark it.
+- **Terminal:** `forge-console`
 
 ## Rooms in each project
 

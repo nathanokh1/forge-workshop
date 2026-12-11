@@ -340,6 +340,14 @@ export function createConsoleServer() {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/console/restart") {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      send(res, 200, { ok: true, restarting: true });
+      setTimeout(restartSelf, 300);
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/console/update") {
       const blocked = localAction(req);
       if (blocked) { send(res, 403, { error: blocked }); return; }
