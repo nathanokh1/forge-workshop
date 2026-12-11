@@ -34,13 +34,29 @@ After that it asks two yes/no extras. Both are fine to skip:
 ## 3. Add a project in the Console
 
 Setup ends by opening the **Forge Console** in your browser
-(`http://127.0.0.1:8771`). It runs only on your computer.
+(`http://127.0.0.1:8771`). It runs only on your computer, and a short walkthrough shows you around.
 
-- **Projects** lists the folders in your projects folder.
-- Press **Add to Forge** on one. Forge sets up its agent team, memory and rules there.
+- Press **+ Add project** and pick one from this computer or from GitHub.
+- Forge sets up its agent team, memory and rules there.
 - Press **Open in Cursor**, or **Copy Claude Code command** and paste it in a terminal.
 
 The agent reads the project's memory, tells you where things stand, and you start working.
+
+## Adding more projects
+
+Four ways, all doing the same thing:
+
+- **Console:** press **+ Add project**, then pick **On this computer**, **From GitHub** or **From Linear**.
+- **Chat:** open any folder in Claude Code or Cursor and say *"add this to Forge"*.
+- **GitHub:** say *"add my repo owner/name to Forge"*. The agent copies it into your projects folder.
+- **Linear** (if you turned it on): say *"start a Forge project from my Linear project X"*.
+
+**Connections** in the Console shows what's linked: GitHub, Linear, and the agent tools you can switch on or off.
+Press **?** in the Console any time to see the walkthrough again.
+
+## Is Forge on?
+
+Ask your agent *"What's the first rule of your Charter?"* With Forge on, it quotes it.
 
 ## Every day after that
 

@@ -3,58 +3,109 @@
   "servers": {
     "agentmemory": {
       "default": true,
-      "about": "Forge's long-term memory (mcp-memory-service on port 8765). Local only.",
-      "config": { "command": "memory-server", "args": [] }
+      "label": "Memory",
+      "about": "Long-term memory for every project. Stays on this computer.",
+      "locked": true,
+      "config": {
+        "command": "memory-server",
+        "args": []
+      }
     },
     "github": {
       "default": true,
-      "about": "Branches, pull requests and issues. Uses your gh sign-in.",
+      "label": "GitHub tools",
+      "about": "Branches, pull requests and issues, using your GitHub sign-in.",
       "config": {
         "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-github"],
-        "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-github"
+        ],
+        "env": {
+          "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+        }
       }
     },
     "playwright": {
       "default": true,
-      "about": "A browser agents use to check web pages they build.",
-      "config": { "command": "npx", "args": ["@playwright/mcp"] }
+      "label": "Browser",
+      "about": "A browser agents use to check the pages they build.",
+      "config": {
+        "command": "npx",
+        "args": [
+          "@playwright/mcp"
+        ]
+      }
     },
     "linear": {
       "default": false,
-      "about": "Linear as the board. Turned on automatically when linear.enabled is true in config.json.",
-      "config": { "url": "https://mcp.linear.app/mcp" }
+      "label": "Linear",
+      "about": "Linear as the board. Turn it on in Accounts above.",
+      "config": {
+        "url": "https://mcp.linear.app/mcp"
+      }
     },
     "brave-search": {
       "default": false,
-      "about": "Web search for the Researcher agent. Needs BRAVE_API_KEY. Claude Code and Cursor already search the web.",
+      "label": "Web search (Brave)",
+      "about": "Extra web search. Needs BRAVE_API_KEY. Your editor already searches the web.",
       "config": {
         "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-brave-search"],
-        "env": { "BRAVE_API_KEY": "${BRAVE_API_KEY}" }
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-brave-search"
+        ],
+        "env": {
+          "BRAVE_API_KEY": "${BRAVE_API_KEY}"
+        }
       }
     },
     "filesystem": {
       "default": false,
-      "about": "Read and write across your whole projects folder, not just the open project. Powerful: opt in.",
-      "config": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "${YOUR_PROJECTS_PATH}"] }
+      "label": "Whole projects folder",
+      "about": "Read and write across every project, not just the open one.",
+      "power": true,
+      "config": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@modelcontextprotocol/server-filesystem",
+          "${YOUR_PROJECTS_PATH}"
+        ]
+      }
     },
     "computer-use": {
       "default": false,
-      "about": "Lets an agent control your mouse and keyboard. Powerful: opt in. Needs ANTHROPIC_API_KEY.",
+      "label": "Computer control",
+      "about": "Lets an agent move your mouse and type. Needs ANTHROPIC_API_KEY.",
+      "power": true,
       "config": {
         "command": "npx",
-        "args": ["-y", "@anthropic/computer-use-mcp"],
-        "env": { "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY}" }
+        "args": [
+          "-y",
+          "@anthropic/computer-use-mcp"
+        ],
+        "env": {
+          "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY}"
+        }
       }
     },
     "ssh-vm": {
       "default": false,
-      "about": "Run commands on a machine over SSH. Needs VM_IP and a key at ~/.ssh/forge-vm.",
+      "label": "SSH to another machine",
+      "about": "Run commands on a server you name. Needs VM_IP and a key.",
+      "power": true,
       "config": {
         "command": "npx",
-        "args": ["-y", "mcp-ssh"],
-        "env": { "SSH_HOST": "${VM_IP}", "SSH_USER": "ubuntu", "SSH_KEY_PATH": "${USERPROFILE}\\.ssh\\forge-vm" }
+        "args": [
+          "-y",
+          "mcp-ssh"
+        ],
+        "env": {
+          "SSH_HOST": "${VM_IP}",
+          "SSH_USER": "ubuntu",
+          "SSH_KEY_PATH": "${USERPROFILE}\\.ssh\\forge-vm"
+        }
       }
     }
   }

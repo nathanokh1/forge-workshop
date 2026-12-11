@@ -162,6 +162,12 @@ fi
 # ── Done: launch first-run wizard ─────────────────────────────────────────────
 echo ""
 echo "─────────────────────────────────────────"
+# Claude Code: the forge-projects skill works in every folder, so "add this to Forge" works anywhere.
+if [ -d "$FORGE_DIR/forge-global/skills/forge-projects" ] && [ ! -e "$HOME/.claude/skills/forge-projects" ]; then
+  mkdir -p "$HOME/.claude/skills"
+  ln -s "$FORGE_DIR/forge-global/skills/forge-projects" "$HOME/.claude/skills/forge-projects"
+fi
+
 echo "✓ Forge machine setup complete"
 echo ""
 echo "Starting first-run setup wizard..."

@@ -509,6 +509,25 @@ async function addProject(dir) {
   } catch (e) { S.adding = ""; toast(e.message); render(); }
 }
 
+/* ---------- Walkthrough, Add project, Connections (onboard.js) ---------- */
+async function reloadProjects(selectId) {
+  const { projects } = await api("/api/console/projects");
+  S.projects = projects;
+  $("project").innerHTML = projects.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>").join("");
+  if (selectId) { location.hash = "#overview"; await selectProject(selectId); } else render();
+}
+window.ForgeOnboardAPI = {
+  state: () => api("/api/console/setup"),
+  async addFolder(dir) { const r = await api("/api/console/add", { path: dir }); S.welcome = null; await reloadProjects(); return r; },
+  async githubRepos() { return (await api("/api/console/github/repos")).repos; },
+  async cloneRepo(repo) { const r = await api("/api/console/github/clone", { repo }); S.welcome = null; await reloadProjects(); return r; },
+  githubLogin: () => api("/api/console/github/login", {}),
+  setLinear: (on) => api("/api/console/linear", { enabled: !!on }),
+  setTool: (name, on) => api("/api/console/tool", { name, on: !!on }),
+  async openBoard(id) { location.hash = "#board"; if (id) await selectProject(id); },
+  openInCursor: (id) => api("/api/console/open", { projectId: id }),
+};
+
 /* ---------- events (bound once, active only while mounted) ---------- */
 window.addEventListener("hashchange", route);
 document.addEventListener("click", async (e) => {

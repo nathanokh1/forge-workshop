@@ -1,0 +1,289 @@
+/* Forge Console: first-time walkthrough, Add project, How it works, Connections.
+   Shared by the real Console and the mockup. The page provides window.ForgeOnboardAPI
+   (see console.js); everything here is plain DOM and the Console's own fc-* styles. */
+(() => {
+  const API = () => window.ForgeOnboardAPI;
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const TOUR_KEY = "forgeConsole.toured";
+  const UI = { kind: "", step: 0, choice: "", busy: "", done: {}, repos: null, linear: null, filter: "", confirm: "", st: null, msg: "" };
+
+  const TABS = [
+    ["Overview", true, "Where the project stands: milestones, what's in progress, and changes waiting."],
+    ["Board", true, "Cards by status. Drag a card to move it. Uses your local board, or Linear if you turn it on."],
+    ["Flows", true, "Diagrams of how the app works, drawn by your agent as it builds."],
+    ["Library", true, "Search everything in the project in plain words."],
+    ["Features", false, "Every piece of the app and whether it works yet."],
+    ["Glossary", false, "The project's own words and what they mean."],
+    ["Changes", true, "Changes you've asked for that are waiting for the agent."],
+  ];
+
+  function el() {
+    let s = document.getElementById("fo-scrim");
+    if (!s) {
+      const root = document.getElementById("fc-root") || document.body;
+      s = document.createElement("div");
+      s.className = "fc-scrim"; s.id = "fo-scrim";
+      s.innerHTML = '<div class="fc-sheet fo-sheet" id="fo-sheet" role="dialog" aria-modal="true" aria-labelledby="fo-title"></div>';
+      root.appendChild(s);
+      s.addEventListener("click", (e) => { if (e.target === s) close(); });
+    }
+    return s;
+  }
+  function toast(m) {
+    const t = document.getElementById("fc-toast"); if (!t) return;
+    t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 3500);
+  }
+  function close() {
+    el().classList.remove("on");
+    if (UI.kind === "tour") { try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {} }
+    UI.kind = "";
+  }
+  async function refresh() { try { UI.st = await API().state(); } catch (e) { UI.st = { error: e.message }; } }
+
+  async function open(kind, arg) {
+    Object.assign(UI, { kind, step: 0, choice: "", busy: "", confirm: "", filter: "", msg: "" });
+    if (kind === "add" && arg) UI.choice = arg;
+    el().classList.add("on");
+    paint();
+    await refresh();
+    paint();
+    const f = document.querySelector("#fo-sheet button.go, #fo-sheet input");
+    if (f) f.focus();
+  }
+
+  /* ---------- pieces ---------- */
+  const head = (title, sub) => '<h3 id="fo-title">' + esc(title) + "</h3>" + (sub ? '<p class="fo-lede">' + sub + "</p>" : "");
+  const actions = (inner) => '<div class="actions">' + inner + "</div>";
+  const btn = (label, act, extra, cls) => '<button type="button" class="fc-btn ' + (cls || "") + '" data-fo-act="' + act + '"' + (extra || "") + ">" + label + "</button>";
+
+  function choiceCards() {
+    const st = UI.st || {};
+    const gh = st.github || {}, li = st.linear || {};
+    const card = (id, title, text, note, off) =>
+      '<button type="button" class="fo-choice' + (off ? " off" : "") + '" data-fo-act="choose" data-v="' + id + '">' +
+      "<strong>" + title + "</strong><span>" + text + "</span>" + (note ? '<em>' + note + "</em>" : "") + "</button>";
+    return '<div class="fo-choices">' +
+      card("local", "On this computer", "Add Forge to a project folder you already have.", st.projectsPath ? "Looks in " + esc(st.projectsPath) : "") +
+      card("github", "From GitHub", "Pick one of your repos. Forge copies it here and adds itself.", gh.signedIn ? "Signed in" + (gh.user ? " as " + esc(gh.user) : "") : "Sign in first (one click)") +
+      card("linear", "From Linear", "Start from a Linear project that names its repo.", li.enabled ? "Linear is on" : "Turn on Linear in Connections", !li.enabled) +
+      "</div>";
+  }
+
+  /* ---------- walkthrough ---------- */
+  function tour() {
+    const steps = [
+      () => head("Welcome to Forge",
+        "Forge gives your coding agent a team, a memory and safety rules in every project. This Console is where you see all of it. It runs only on this computer.") +
+        '<ol class="fo-steps"><li><b>Add a project.</b> Forge sets up its rules, agent roles and memory there.</li>' +
+        "<li><b>Work like you always do</b> in Cursor or Claude Code. Forge is already in the project.</li>" +
+        "<li><b>Come back here</b> to see where every project stands.</li></ol>",
+      () => head("Add your first project", "Pick where it comes from. You can always add more with <b>+ Add project</b>.") + choiceCards(),
+      () => {
+        const p = ((UI.st || {}).projects || [])[0];
+        return head("Start working",
+          "Open a project in your editor. The agent reads the project's memory and follows the Charter from the first message.") +
+          (p ? '<div class="fo-row"><div><b>' + esc(p.name) + "</b><small>" + esc(p.path || "") + "</small></div><div class=\"fo-btns\">" +
+            btn("Open in Cursor", "cursor", ' data-id="' + esc(p.id) + '"', "small") +
+            (p.path ? btn("Copy Claude Code command", "copy", ' data-text="' + esc(claudeCmd(p.path)) + '"', "small") : "") + "</div></div>"
+            : '<p class="fc-empty">Add a project first (step 2), then come back here.</p>') +
+          '<div class="fo-say"><span class="fc-label">Try saying</span>"What\'s the first rule of your Charter?"<small>If Forge is on, the agent quotes it.</small></div>';
+      },
+      () => head("Your Console", "Each project gets these rooms. Click one any time.") +
+        '<div class="fo-tabs">' + TABS.filter((t) => t[1]).map((t) => "<div><b>" + t[0] + "</b><span>" + t[2] + "</span></div>").join("") + "</div>" +
+        '<p class="fo-note">Library is always there. Features and Glossary show up when a project has them. <a href="#" data-fo-act="go" data-v="how">How it works</a> has the full list, and <a href="#" data-fo-act="go" data-v="connections">Connections</a> links GitHub, Linear and agent tools.</p>',
+    ];
+    const n = steps.length, i = Math.min(UI.step, n - 1);
+    const dots = '<div class="fo-dots" aria-label="Step ' + (i + 1) + " of " + n + '">' + steps.map((_, k) => '<i class="' + (k === i ? "on" : k < i ? "past" : "") + '"></i>').join("") + "</div>";
+    return dots + steps[i]() + actions(
+      btn("Skip", "close", "", "ghost") + '<span style="flex:1"></span>' +
+      (i > 0 ? btn("Back", "step", ' data-v="-1"') : "") +
+      (i < n - 1 ? btn("Next", "step", ' data-v="1"', "go") : btn("Done", "close", "", "go")));
+  }
+
+  /* ---------- add project ---------- */
+  function add() {
+    const st = UI.st;
+    if (!st) return head("Add a project") + '<p class="fc-empty">Loading…</p>';
+    if (st.error) return head("Add a project") + '<div class="fc-banner">' + esc(st.error) + "</div>" + actions(btn("Close", "close"));
+    if (!st.local) return head("Add a project") + '<p class="fo-lede">Adding projects only works on the computer that runs Forge. Open the Console there.</p>' + actions(btn("Close", "close"));
+    const back = btn("Back", "choose", ' data-v=""');
+    if (!UI.choice) return head("Add a project", "Where is it coming from?") + choiceCards() +
+      '<p class="fo-note">Somewhere else on your computer? Open that folder in Claude Code or Cursor and say <b>"add this to Forge"</b>.</p>' + actions(btn("Close", "close"));
+
+    if (UI.choice === "local") {
+      const folders = (st.folders || []);
+      const list = folders.length ? folders.map((f) => row(f.name, f.path, f.git ? "git" : "",
+        UI.done[f.path] ? doneBtns(UI.done[f.path]) : btn(UI.busy === f.path ? "Adding…" : "Add to Forge", "add-folder", ' data-v="' + esc(f.path) + '"' + (UI.busy ? " disabled" : ""), "small go"))).join("")
+        : '<p class="fc-empty">Every folder in ' + esc(st.projectsPath || "your projects folder") + " is already in Forge.</p>";
+      return head("On this computer", "Folders in <b>" + esc(st.projectsPath || "your projects folder") + "</b> that aren't in Forge yet.") +
+        '<div class="fo-list">' + list + "</div>" +
+        '<p class="fo-note">Project somewhere else? Open that folder in Claude Code or Cursor and say <b>"add this to Forge"</b>. The agent does the rest.</p>' + actions(back);
+    }
+
+    if (UI.choice === "github") {
+      const gh = st.github || {};
+      if (!gh.installed) return head("From GitHub", "This needs the GitHub command line tool (gh). The Forge installer adds it; you can also get it at cli.github.com.") + actions(back);
+      if (!gh.signedIn) return head("From GitHub", "Sign in to GitHub once. A terminal window opens and walks you through it in your browser. Nothing to copy or paste.") +
+        (UI.msg ? '<div class="fc-banner">' + esc(UI.msg) + "</div>" : "") +
+        actions(back + btn("I signed in", "recheck") + btn("Sign in to GitHub", "gh-login", "", "go"));
+      if (UI.repos === null) { loadRepos(); return head("From GitHub") + '<p class="fc-empty">Getting your repos…</p>' + actions(back); }
+      if (UI.repos.error) return head("From GitHub") + '<div class="fc-banner">' + esc(UI.repos.error) + "</div>" + actions(back);
+      const q = UI.filter.toLowerCase();
+      const shown = UI.repos.filter((r) => !q || r.nameWithOwner.toLowerCase().includes(q)).slice(0, 60);
+      return head("From GitHub", "Forge copies the repo into <b>" + esc(st.projectsPath || "your projects folder") + "</b> and adds itself.") +
+        '<input type="search" id="fo-filter" placeholder="Filter your repos" value="' + esc(UI.filter) + '" aria-label="Filter repos">' +
+        '<div class="fo-list">' + (shown.map((r) => row(r.nameWithOwner, r.updated ? "Updated " + r.updated : "", r.private ? "private" : "",
+          r.inForge ? '<span class="fc-tag">In Forge</span>' : UI.done[r.nameWithOwner] ? doneBtns(UI.done[r.nameWithOwner])
+          : r.exists ? '<span class="fc-tag" title="A folder with this name is already in your projects folder. Add it from On this computer.">Already here</span>'
+          : btn(UI.busy === r.nameWithOwner ? "Copying…" : "Copy and add", "clone", ' data-v="' + esc(r.nameWithOwner) + '"' + (UI.busy ? " disabled" : ""), "small go"))).join("")
+          || '<p class="fc-empty">No repos match.</p>') + "</div>" + actions(back);
+    }
+
+    if (UI.choice === "linear") {
+      if (!(st.linear || {}).enabled) return head("From Linear", "Linear is off. Turn it on in Connections, then come back.") + actions(back + btn("Open Connections", "go", ' data-v="connections"', "go"));
+      return head("From Linear", "Linear projects live in your Linear account, so your agent handles this one. It already has Linear connected.") +
+        '<div class="fo-say"><span class="fc-label">In Claude Code or Cursor, say</span>"Start a Forge project from my Linear project <i>name</i>."<small>The agent finds the repo named in the project (a line like <code>Repo: owner/name</code>), copies it, adds Forge and links the two.</small></div>' +
+        actions(back + btn("Done", "close", "", "go"));
+    }
+    return "";
+  }
+  function row(title, sub, tag, right) {
+    return '<div class="fo-row"><div><b>' + esc(title) + "</b>" + (tag ? ' <span class="fc-tag">' + esc(tag) + "</span>" : "") +
+      (sub ? "<small>" + esc(sub) + "</small>" : "") + '</div><div class="fo-btns">' + right + "</div></div>";
+  }
+  function doneBtns(d) {
+    return '<span class="fo-ok">Added</span>' + btn("Open board", "open", ' data-id="' + esc(d.projectId) + '"', "small") +
+      btn("Open in Cursor", "cursor", ' data-id="' + esc(d.projectId) + '"', "small");
+  }
+  async function loadRepos() {
+    try { UI.repos = await API().githubRepos(); } catch (e) { UI.repos = { error: e.message }; }
+    paint();
+  }
+
+  /* ---------- how it works ---------- */
+  function how() {
+    return head("How Forge works") +
+      '<ol class="fo-steps"><li><b>You add a project.</b> Forge writes its Charter, agent roles, skills and memory into it. Your own files stay as they are.</li>' +
+      "<li><b>You work in your editor.</b> Cursor, Claude Code, or any agent that reads AGENTS.md. Every session starts from the project's memory and follows the same rules.</li>" +
+      "<li><b>The Console shows it.</b> It reads each project's memory and board, so you can see every project from one place.</li></ol>" +
+      '<h4 class="fo-h">Rooms in each project</h4><div class="fo-tabs wide">' +
+      TABS.map((t) => "<div><b>" + t[0] + '</b><span class="fc-tag' + (t[1] ? " st" : "") + '">' + (t[1] ? "always" : "when the project has it") + "</span><span>" + t[2] + "</span></div>").join("") + "</div>" +
+      '<h4 class="fo-h">The Charter</h4><p class="fo-note">Ten safety rules every agent follows, the same for everyone. Your own rules go in <code>001-my-charter.mdc</code>, which Forge never overwrites.</p>' +
+      '<h4 class="fo-h">Updates</h4><p class="fo-note">Forge updates only to numbered releases, and asks first. Run <code>forge-update</code>.</p>' +
+      actions(btn("Show the walkthrough", "go", ' data-v="tour"') + btn("Close", "close", "", "go"));
+  }
+
+  /* ---------- connections ---------- */
+  function connections() {
+    const st = UI.st;
+    if (!st) return head("Connections") + '<p class="fc-empty">Loading…</p>';
+    if (st.error) return head("Connections") + '<div class="fc-banner">' + esc(st.error) + "</div>" + actions(btn("Close", "close"));
+    const gh = st.github || {}, li = st.linear || {};
+    const local = st.local;
+    const acct = (name, on, text, right) => '<div class="fo-row"><div><b>' + name + '</b> <span class="fo-pill ' + (on ? "on" : "") + '">' + (on ? "On" : "Off") + "</span><small>" + text + '</small></div><div class="fo-btns">' + right + "</div></div>";
+    let html = head("Connections", "What Forge and your agents can reach. Changes apply the next time you start Cursor or Claude Code.") +
+      (UI.msg ? '<div class="fc-banner">' + esc(UI.msg) + "</div>" : "") +
+      '<h4 class="fo-h">Accounts</h4><div class="fo-list flat">' +
+      acct("GitHub", gh.signedIn, gh.signedIn ? "Signed in" + (gh.user ? " as " + esc(gh.user) : "") + ". Agents can open branches and pull requests." : "Lets agents open pull requests, and lets you add projects from your repos.",
+        !local ? "" : gh.signedIn ? "" : gh.installed ? btn("Sign in", "gh-login", "", "small go") : '<small>Needs gh</small>') +
+      acct("Linear", li.enabled, li.enabled ? "Your board lives in Linear. Your agent signs in to Linear the first time it uses it." : "Off: each project uses a local board (memory/backlog.md). Turn on to use Linear instead.",
+        !local ? "" : btn(li.enabled ? "Turn off" : "Turn on", "linear", ' data-v="' + (li.enabled ? "0" : "1") + '"', "small" + (li.enabled ? "" : " go"))) +
+      "</div>" +
+      '<h4 class="fo-h">Agent tools</h4><div class="fo-list flat">' +
+      (st.tools || []).map((t) => {
+        const ask = UI.confirm === t.name;
+        const sw = t.locked ? '<span class="fo-pill on">Always on</span>'
+          : !local ? '<span class="fo-pill ' + (t.on ? "on" : "") + '">' + (t.on ? "On" : "Off") + "</span>"
+          : '<button type="button" class="fo-switch' + (t.on ? " on" : "") + '" role="switch" aria-checked="' + t.on + '" aria-label="' + esc(t.label) + '" data-fo-act="tool" data-v="' + esc(t.name) + '"' + (UI.busy ? " disabled" : "") + "><i></i></button>";
+        return '<div class="fo-row' + (ask ? " ask" : "") + '"><div><b>' + esc(t.label) + "</b>" + (t.power ? ' <span class="fc-tag st fo-power">powerful</span>' : "") +
+          "<small>" + esc(t.about) + "</small>" +
+          (ask ? '<div class="fo-confirm">Turn this on for every project? ' + btn("Turn on", "tool-yes", ' data-v="' + esc(t.name) + '"', "small go") + btn("Cancel", "tool-no", "", "small") + "</div>" : "") +
+          '</div><div class="fo-btns">' + sw + "</div></div>";
+      }).join("") + "</div>" +
+      '<h4 class="fo-h">API keys (optional)</h4><p class="fo-note">Only needed for agents that start on their own. Keys never go in this page. Set them in a terminal:</p>' +
+      '<div class="fo-code"><code>' + esc(st.keysCommand || "forge-first-run") + "</code>" + btn("Copy", "copy", ' data-text="' + esc(st.keysCommand || "forge-first-run") + '"', "small") + "</div>" +
+      actions(btn("Close", "close", "", "go"));
+    return html;
+  }
+
+  function claudeCmd(p) {
+    return /\\/.test(p) ? 'cd "' + p + '"; claude' : "cd '" + String(p).replace(/'/g, "'\\''") + "' && claude";
+  }
+
+  function paint() {
+    const sheet = document.getElementById("fo-sheet"); if (!sheet) return;
+    sheet.innerHTML = UI.kind === "tour" ? tour() : UI.kind === "add" ? add() : UI.kind === "how" ? how() : UI.kind === "connections" ? connections() : "";
+    const f = document.getElementById("fo-filter");
+    if (f && UI.focusFilter) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  }
+
+  async function act(a, t) {
+    const v = t.dataset.v;
+    if (a === "close") return close();
+    if (a === "step") { UI.step = Math.max(0, UI.step + Number(v)); return paint(); }
+    if (a === "go") { if (UI.kind === "tour") { try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {} } return open(v); }
+    if (a === "choose") {
+      if (v === "linear" && !((UI.st || {}).linear || {}).enabled && UI.kind !== "add") return open("add", "linear");
+      if (UI.kind === "tour") { try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {} return open("add", v); }
+      UI.choice = v; UI.msg = ""; if (v === "github") UI.repos = null; return paint();
+    }
+    if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (e) { toast(t.dataset.text); } return; }
+    if (a === "recheck") { await refresh(); UI.repos = null; return paint(); }
+    if (a === "open") { close(); return API().openBoard(t.dataset.id); }
+    if (a === "cursor") { try { await API().openInCursor(t.dataset.id); toast("Opening in Cursor"); } catch (e) { toast(e.message); } return; }
+    if (a === "gh-login") {
+      try { const r = await API().githubLogin(); UI.msg = r.message || "Finish signing in, then press I signed in."; } catch (e) { UI.msg = e.message; }
+      return paint();
+    }
+    if (a === "linear") {
+      try { await API().setLinear(v === "1"); await refresh(); toast(v === "1" ? "Linear on" : "Linear off"); } catch (e) { UI.msg = e.message; }
+      return paint();
+    }
+    if (a === "tool") {
+      const tool = ((UI.st || {}).tools || []).find((x) => x.name === v);
+      if (tool && !tool.on && tool.power) { UI.confirm = v; return paint(); }
+      return setTool(v, !(tool && tool.on));
+    }
+    if (a === "tool-yes") { UI.confirm = ""; return setTool(v, true); }
+    if (a === "tool-no") { UI.confirm = ""; return paint(); }
+    if (a === "add-folder" || a === "clone") {
+      UI.busy = v; paint();
+      try {
+        const r = a === "clone" ? await API().cloneRepo(v) : await API().addFolder(v);
+        UI.done[v] = { projectId: r.projectId };
+        toast("Added to Forge");
+        await refresh();
+        if (a === "clone" && Array.isArray(UI.repos)) { const x = UI.repos.find((y) => y.nameWithOwner === v); if (x) x.added = true; }
+      } catch (e) { toast(e.message); }
+      UI.busy = ""; return paint();
+    }
+  }
+  async function setTool(name, on) {
+    UI.busy = name; paint();
+    try { await API().setTool(name, on); await refresh(); toast((on ? "Turned on: " : "Turned off: ") + name); } catch (e) { toast(e.message); }
+    UI.busy = ""; paint();
+  }
+
+  document.addEventListener("click", (e) => {
+    const opener = e.target.closest("[data-fo]");
+    if (opener) { e.preventDefault(); open(opener.dataset.fo); return; }
+    const t = e.target.closest("[data-fo-act]");
+    if (!t || !t.closest("#fo-sheet")) return;
+    e.preventDefault();
+    if (t.disabled) return;
+    act(t.dataset.foAct, t);
+  });
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.id === "fo-filter") { UI.filter = e.target.value; UI.focusFilter = true; paint(); UI.focusFilter = false; }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && UI.kind) close(); });
+
+  window.ForgeOnboard = {
+    open,
+    /** Show the walkthrough once, the first time the Console opens. */
+    maybeTour() {
+      let seen = false; try { seen = localStorage.getItem(TOUR_KEY) === "1"; } catch (e) {}
+      if (!seen) setTimeout(() => open("tour"), 400);
+    },
+  };
+})();

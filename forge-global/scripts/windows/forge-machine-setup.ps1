@@ -428,6 +428,14 @@ if ($script:FailedRequired) {
     exit 1
 }
 
+# Claude Code: the forge-projects skill works in every folder, so "add this to Forge" works anywhere.
+$userSkill = Join-Path $env:USERPROFILE ".claude\skills\forge-projects"
+$skillSrc = Join-Path $FORGE_DIR "forge-global\skills\forge-projects"
+if ((Test-Path $skillSrc) -and -not (Test-Path $userSkill)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $userSkill -Parent) | Out-Null
+    try { New-Item -ItemType Junction -Path $userSkill -Target $skillSrc | Out-Null } catch { Copy-Item -Recurse $skillSrc $userSkill }
+}
+
 Write-Host "[OK] Forge machine setup complete" -ForegroundColor Green
 Write-Host ""
 Write-Host "  Tip: Settings -> System -> For developers -> Developer Mode: ON (keeps rule files linked)"
