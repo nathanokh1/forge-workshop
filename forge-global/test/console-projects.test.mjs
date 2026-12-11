@@ -25,19 +25,23 @@ function sandbox() {
   return { base, projects, config: { projectsPath: projects } };
 }
 
-test("lists only folders that aren't in Forge yet, git repos first", () => {
+test("lists folders not in this Forge yet, git repos first; old Forge folders can be reconnected", () => {
   const { projects, config } = sandbox();
   const { root, folders } = listCandidates(config, {});
   assert.equal(root, projects);
-  assert.deepEqual(folders.map((f) => f.name), ["app", "notes"]);
+  assert.deepEqual(folders.map((f) => f.name), ["app", "already", "notes"]);
   assert.equal(folders[0].git, true);
+  assert.equal(folders.find((f) => f.name === "already").reconnect, true, "has Forge files but isn't registered");
+  const reg = listCandidates({ ...config, projects: [{ id: "already", path: path.join(projects, "already") }] }, {});
+  assert.deepEqual(reg.folders.map((f) => f.name), ["app", "notes"], "registered projects are hidden");
 });
 
 test("refuses folders outside the projects folder, and ones already added", () => {
   const { base, projects, config } = sandbox();
   assert.equal(checkCandidate(base, config, {}).ok, false);
   assert.equal(checkCandidate(path.join(projects, "app", ".git"), config, {}).ok, false);
-  assert.equal(checkCandidate(path.join(projects, "already"), config, {}).ok, false);
+  assert.equal(checkCandidate(path.join(projects, "already"), config, {}).ok, true, "reconnect allowed");
+  assert.equal(checkCandidate(path.join(projects, "already"), { ...config, projects: [{ path: path.join(projects, "already") }] }, {}).ok, false);
   assert.equal(checkCandidate(path.join(projects, "app"), config, {}).ok, true);
   assert.equal(checkCandidate(path.join(projects, "..", "Projects", "app"), config, {}).ok, true);
 });
@@ -77,7 +81,7 @@ test("server: add is refused from other sites and without the Console header", {
     const json = { "Content-Type": "application/json" };
 
     const w = await (await fetch(`http://127.0.0.1:${port}/api/console/welcome`)).json();
-    assert.deepEqual(w.folders.map((f) => f.name), ["app", "notes"]);
+    assert.deepEqual(w.folders.map((f) => f.name), ["app", "already", "notes"]);
 
     assert.equal((await fetch(url, { method: "POST", headers: json, body })).status, 403, "no Console header");
     assert.equal((await fetch(url, { method: "POST", headers: { ...json, "X-Forge-Console": "1", Origin: "https://evil.example" }, body })).status, 403, "other origin");

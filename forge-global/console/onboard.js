@@ -112,8 +112,8 @@
 
     if (UI.choice === "local") {
       const folders = (st.folders || []);
-      const list = folders.length ? folders.map((f) => row(f.name, f.path, f.git ? "git" : "",
-        UI.done[f.path] ? doneBtns(UI.done[f.path]) : btn(UI.busy === f.path ? "Adding…" : "Add to Forge", "add-folder", ' data-v="' + esc(f.path) + '"' + (UI.busy ? " disabled" : ""), "small go"))).join("")
+      const list = folders.length ? folders.map((f) => row(f.name, f.reconnect ? "Has Forge's files from before. Reconnect to show it here." : f.path, f.git ? "git" : "",
+        UI.done[f.path] ? doneBtns(UI.done[f.path]) : btn(UI.busy === f.path ? (f.reconnect ? "Reconnecting…" : "Adding…") : (f.reconnect ? "Reconnect" : "Add to Forge"), "add-folder", ' data-v="' + esc(f.path) + '"' + (UI.busy ? " disabled" : ""), "small go"))).join("")
         : '<p class="fc-empty">Every folder in ' + esc(st.projectsPath || "your projects folder") + " is already in Forge.</p>";
       return head("On this computer", "Folders in <b>" + esc(st.projectsPath || "your projects folder") + "</b> that aren't in Forge yet.") +
         '<div class="fo-list">' + list + "</div>" +
