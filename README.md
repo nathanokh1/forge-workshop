@@ -31,7 +31,8 @@ curl -fsSL https://raw.githubusercontent.com/nathanokh1/forge-workshop/main/forg
 irm https://raw.githubusercontent.com/nathanokh1/forge-workshop/main/forge-global/scripts/windows/forge-machine-setup.ps1 | iex
 ```
 
-The installer gets Git, Python and Node.js if they're missing, installs Forge to
+**Needs:** Git, Python 3.10+, Node.js 18+, and Cursor, Claude Code or another `AGENTS.md` agent.
+The installer gets Git, Python and Node.js if they're missing (asking first), installs Forge to
 `~/.forge`, starts agentmemory in the background, asks your name and projects
 folder, and opens the Console so you can add your first project.
 

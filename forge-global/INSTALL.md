@@ -7,7 +7,7 @@ This page is for installing by hand, or checking what the installer did.
 
 | Step | Mac / Linux | Windows |
 |------|-------------|---------|
-| Get Git, Python 3, Node.js (asks first) | Homebrew (Mac) or apt (Ubuntu) | winget |
+| Get Git, Python 3.10+, Node.js 18+ (asks first) | Homebrew (Mac) or apt (Ubuntu) | winget |
 | Install Forge | clone to `~/.forge` | clone to `%USERPROFILE%\.forge` |
 | Long-term memory | `mcp-memory-service`, run at login on port 8765 (LaunchAgent or systemd user service) | same, run by Task Scheduler |
 | Browser tool | `@playwright/mcp` plus Chromium | same |
