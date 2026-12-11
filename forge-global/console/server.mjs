@@ -21,7 +21,9 @@ import {
   writeSnapshot,
 } from "./lib/snapshot.mjs";
 import { checkCandidate, listCandidates, openInCursor, runForgeInit } from "./lib/projects.mjs";
-import { cloneRepo, githubLogin, githubRepos, setLinear, setTool, setupState } from "./lib/setup.mjs";
+import { cloneRepo, githubLogin, githubRepos, setLinear, setTool, setupState, snooze } from "./lib/setup.mjs";
+import { applyUpdate, releaseStatus } from "../bin/forge-release.mjs";
+import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -326,7 +328,29 @@ export function createConsoleServer() {
       return;
     }
 
-    const LOCAL_POSTS = ["/api/console/github/clone", "/api/console/github/login", "/api/console/linear", "/api/console/tool", "/api/console/key"];
+    if (req.method === "GET" && url.pathname === "/api/console/update") {
+      // Asking GitHub is slow, so remember the answer for an hour unless asked fresh.
+      const fresh = url.searchParams.get("fresh") === "1";
+      if (fresh || !updateCache || Date.now() - updateCache.at > 3600000) {
+        updateCache = { at: Date.now(), data: releaseStatus({ fetch: true }) };
+      }
+      send(res, 200, { ...updateCache.data, current: releaseStatus({ fetch: false }).current });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/update") {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      const r = applyUpdate();
+      updateCache = null;
+      if (!r.ok) { send(res, 409, { error: r.error }); return; }
+      send(res, 200, { ...r, restarting: !r.unchanged });
+      // The Console's own code just changed: start a fresh copy and step aside.
+      if (!r.unchanged) setTimeout(restartSelf, 300);
+      return;
+    }
+
+    const LOCAL_POSTS = ["/api/console/github/clone", "/api/console/github/login", "/api/console/linear", "/api/console/tool", "/api/console/key", "/api/console/key/snooze"];
     if (req.method === "POST" && LOCAL_POSTS.includes(url.pathname)) {
       const blocked = localAction(req);
       if (blocked) { send(res, 403, { error: blocked }); return; }
@@ -338,6 +362,9 @@ export function createConsoleServer() {
           send(res, 200, { ok: true, projectId: await rebuildAndFind(r.dir) });
         } else if (url.pathname.endsWith("/login")) {
           send(res, 200, githubLogin());
+        } else if (url.pathname.endsWith("/key/snooze")) {
+          snooze(String(body.name || ""));
+          send(res, 200, { ok: true });
         } else if (url.pathname.endsWith("/key")) {
           send(res, 200, openKeyPrompt(String(body.name || "")));
         } else if (url.pathname.endsWith("/linear")) {
@@ -469,6 +496,21 @@ async function isForgeConsoleAlreadyRunning(host, port) {
   return false;
 }
 
+let updateCache = null;
+
+/** Start a new Console from the updated code, then exit. The new one waits for this port. */
+function restartSelf() {
+  try {
+    spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+      detached: true, stdio: "ignore", windowsHide: true,
+      env: { ...process.env, FORGE_CONSOLE_RESTART: "1" },
+    }).unref();
+  } catch (err) {
+    console.error("Restart failed:", err.message || err);
+  }
+  process.exit(0);
+}
+
 function listenOnce(server, host, port) {
   return new Promise((resolve, reject) => {
     const onError = (err) => {
@@ -489,6 +531,11 @@ const isMain =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMain) {
+  if (process.env.FORGE_CONSOLE_RESTART) {
+    // Started by an update: give the old Console a moment to let go of the port.
+    delete process.env.FORGE_CONSOLE_RESTART;
+    for (let i = 0; i < 40 && (await isForgeConsoleAlreadyRunning(HOST, PORT)); i++) await new Promise((r) => setTimeout(r, 250));
+  }
   const hosts = resolveListenHosts(HOST);
   let snapshotReady = false;
   const ensureOnce = async () => {

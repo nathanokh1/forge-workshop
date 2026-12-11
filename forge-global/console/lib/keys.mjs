@@ -46,16 +46,27 @@ export function isKeySet(name, env = process.env) {
     new RegExp("^\\s*export\\s+" + name + "=['\"]?[^'\"\\s]", "m").test(readText(path.join(home, f))));
 }
 
-/** Keys for the Console: what each is for, whether it's set, and whether a switched-on tool needs it. */
-export function keyStatus(toolsOn, env = process.env) {
+const DAY = 86400000;
+
+/** Keys for the Console: what each is for, whether it's set, whether a switched-on tool needs it,
+ *  and whether it's time to rotate it (by the date it was saved; Forge never stores the key). */
+export function keyStatus(toolsOn, env = process.env, config = {}, now = Date.now()) {
   const on = new Set(toolsOn);
+  const days = Number(config.keyRotationDays) || 90;
+  const meta = config.keys || {};
   return KEYS.map((k) => {
     const set = isKeySet(k.name, env);
+    const m = meta[k.name] || {};
+    const saved = Date.parse(m.savedAt || "");
+    const ageDays = isFinite(saved) ? Math.floor((now - saved) / DAY) : null;
+    const snoozed = isFinite(Date.parse(m.snoozedUntil || "")) && Date.parse(m.snoozedUntil) > now;
+    const rotateDue = set && !snoozed && (ageDays === null || ageDays >= days);
     const uses = [];
     if (k.tool) uses.push(k.toolLabel + (on.has(k.tool) ? " (on)" : ""));
     if (k.alsoFor) uses.push(k.alsoFor);
     return { name: k.name, label: k.label, getUrl: k.getUrl, note: k.note || "", set,
-      neededFor: uses.join("; "), needed: !!(k.tool && on.has(k.tool) && !set) };
+      neededFor: uses.join("; "), needed: !!(k.tool && on.has(k.tool) && !set),
+      ageDays, rotateDue, rotateDays: days };
   });
 }
 
@@ -78,6 +89,12 @@ export function openTerminal(winArgs, unixCommand, title) {
 }
 
 const shq = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+
+/** "Remind me later": hide the rotate reminder for 30 days. */
+export function snoozeKey(name, setValue, file, now = Date.now()) {
+  if (!NAMES.has(name)) throw new Error("Unknown key.");
+  setValue(file, "keys." + name + ".snoozedUntil", new Date(now + 30 * DAY).toISOString());
+}
 
 /** Open the hidden-input prompt for one key. */
 export function openKeyPrompt(name) {

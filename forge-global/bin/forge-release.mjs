@@ -69,6 +69,59 @@ async function ask(q) {
   return /^y/i.test(a.trim());
 }
 
+/* ---------- for the Console's Update button ---------- */
+
+const vnum = (v) => String(v || "").replace(/^v/, "").split(".").map((n) => Number(n) || 0);
+const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+
+/** Plain-words notes for every release after `fromVersion`, up to and including `toTag`, newest first.
+ *  Reads CHANGELOG.md as it is in `toTag`. Uses each release's "### In plain words" list. */
+export function releaseNotes(fromVersion, toTag) {
+  return parseReleaseNotes(git(["show", `${toTag}:CHANGELOG.md`]).out || "", fromVersion, toTag);
+}
+
+export function parseReleaseNotes(text, fromVersion, toTag) {
+  const out = [];
+  for (const block of text.split(/^## /m).slice(1)) {
+    const m = block.match(/^(v\d+\.\d+\.\d+)\s*(?:\(([^)]*)\))?/);
+    if (!m) continue;
+    const [, ver, date] = m;
+    if (!newer(ver, fromVersion) || newer(ver, toTag)) continue;
+    const plain = block.split(/^### In plain words\s*$/m)[1];
+    const lines = (plain || "").split(/^### /m)[0].split("\n")
+      .filter((l) => /^\s*[-*] /.test(l)).map((l) => l.replace(/^\s*[-*] /, "").replace(/\*\*/g, "").replace(/`/g, "").trim());
+    out.push({ version: ver, date: date || "", notes: lines });
+  }
+  return out;
+}
+
+/** Is a newer release out? fetch=true asks GitHub first. */
+export function releaseStatus({ fetch = true } = {}) {
+  const current = installedVersion();
+  if (!fs.existsSync(path.join(FORGE_DIR, ".git"))) return { current, latest: "", available: false, reason: "not-git" };
+  if (channel() === "main") return { current, latest: "", available: false, reason: "main-channel" };
+  if (fetch && !git(["fetch", "--tags", "--quiet", "origin"], { timeout: 15000 }).ok) {
+    return { current, latest: "", available: false, reason: "offline" };
+  }
+  const latest = latestTag();
+  const available = !!latest && !sameCommit("HEAD", latest) && !git(["merge-base", "--is-ancestor", latest, "HEAD"]).ok;
+  return { current, latest, available, notes: available ? releaseNotes(current, latest) : [] };
+}
+
+/** Move to the newest release without asking. Returns { ok, from, to } or { ok: false, error }. */
+export function applyUpdate() {
+  const from = installedVersion();
+  if (!fs.existsSync(path.join(FORGE_DIR, ".git"))) return { ok: false, error: "This copy of Forge wasn't installed with git, so it can't update itself." };
+  if (dirty()) return { ok: false, error: "Some of Forge's own files were changed on this computer, so updating would overwrite them. Ask your agent to look at the changes in " + FORGE_DIR + ", or reinstall Forge." };
+  if (!git(["fetch", "--tags", "--quiet", "origin"], { timeout: 30000 }).ok) return { ok: false, error: "Couldn't reach GitHub. Check your internet and try again." };
+  const tag = latestTag();
+  if (!tag || sameCommit("HEAD", tag)) return { ok: true, from, to: from, unchanged: true };
+  const r = git(["checkout", "-q", tag]);
+  if (!r.ok) return { ok: false, error: "The update didn't apply: " + (r.err.split("\n").pop() || "unknown error") };
+  try { writeGlobalMcp(); } catch {}
+  return { ok: true, from, to: installedVersion() };
+}
+
 async function update({ yes = false, quiet = false } = {}) {
   const say = (s) => { if (!quiet) console.log(s); };
   if (!fs.existsSync(path.join(FORGE_DIR, ".git"))) { say("Forge isn't a git install here; nothing to update."); return 0; }

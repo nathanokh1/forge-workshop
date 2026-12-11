@@ -9,7 +9,7 @@ import { spawn, spawnSync } from "child_process";
 import { listCandidates, projectsRoot, runForgeInit } from "./projects.mjs";
 import { listServers, setServer, writeGlobalMcp } from "../../bin/forge-mcp.mjs";
 import { configPath, setValue } from "../../bin/forge-config.mjs";
-import { keyStatus, openTerminal } from "./keys.mjs";
+import { keyStatus, openTerminal, snoozeKey } from "./keys.mjs";
 
 const WIN = process.platform === "win32";
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -87,6 +87,8 @@ export function githubLogin() {
     : { ok: false, message: r.message + ". Then press I signed in." };
 }
 
+export function snooze(name) { snoozeKey(name, setValue, configPath()); }
+
 export function setLinear(on) {
   setValue(configPath(), "linear.enabled", on ? "true" : "false");
   writeGlobalMcp();
@@ -108,7 +110,7 @@ export function setupState(config, env = process.env, local = true) {
     github: local ? githubStatus() : { installed: false, signedIn: false, user: "" },
     linear: { enabled: !!(config.linear && config.linear.enabled) },
     tools: listServers(config).filter((t) => t.name !== "linear"),
-    keys: local ? keyStatus(listServers(config).filter((t) => t.on).map((t) => t.name), env) : [],
+    keys: local ? keyStatus(listServers(config).filter((t) => t.on).map((t) => t.name), env, config) : [],
     keysCommand: WIN ? "forge-first-run -Reconfigure" : "bash ~/.forge/forge-global/scripts/forge-first-run.sh --reconfigure",
   };
 }

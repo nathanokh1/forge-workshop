@@ -55,3 +55,6 @@
 .fo-topbtns { display: flex; gap: 6px; flex-wrap: wrap; }
 .fo-list.flat { max-height: none; overflow: visible; }
 .fo-warn { color: #eb8a57 !important; font-family: var(--font-ui, sans-serif) !important; }
+.fo-rotate { margin-top: 10px; font-size: 13px; }
+.fo-rotate a { color: var(--accent); }
+#fo-update[hidden] { display: none; }

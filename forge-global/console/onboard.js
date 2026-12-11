@@ -5,7 +5,7 @@
   const API = () => window.ForgeOnboardAPI;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const TOUR_KEY = "forgeConsole.toured";
-  const UI = { kind: "", step: 0, choice: "", busy: "", done: {}, repos: null, linear: null, filter: "", confirm: "", st: null, msg: "" };
+  const UI = { kind: "", step: 0, choice: "", busy: "", done: {}, repos: null, linear: null, filter: "", confirm: "", st: null, msg: "", upd: null, rotate: "" };
 
   const TABS = [
     ["Overview", true, "Where the project stands: milestones, what's in progress, and changes waiting."],
@@ -41,7 +41,8 @@
   async function refresh() { try { UI.st = await API().state(); } catch (e) { UI.st = { error: e.message }; } }
 
   async function open(kind, arg) {
-    Object.assign(UI, { kind, step: 0, choice: "", busy: "", confirm: "", filter: "", msg: "" });
+    if ((kind === "how" || kind === "update") && !UI.upd) checkUpdate(false).then(paint);
+    Object.assign(UI, { kind, step: 0, choice: "", busy: "", confirm: "", filter: "", msg: "", rotate: "" });
     if (kind === "add" && arg) UI.choice = arg;
     el().classList.add("on");
     paint();
@@ -169,7 +170,8 @@
       '<h4 class="fo-h">Rooms in each project</h4><div class="fo-tabs wide">' +
       TABS.map((t) => "<div><b>" + t[0] + '</b><span class="fc-tag' + (t[1] ? " st" : "") + '">' + (t[1] ? "always" : "when the project has it") + "</span><span>" + t[2] + "</span></div>").join("") + "</div>" +
       '<h4 class="fo-h">The Charter</h4><p class="fo-note">Ten safety rules every agent follows, the same for everyone. Your own rules go in <code>001-my-charter.mdc</code>, which Forge never overwrites.</p>' +
-      '<h4 class="fo-h">Updates</h4><p class="fo-note">Forge updates only to numbered releases, and asks first. Run <code>forge-update</code>.</p>' +
+      '<h4 class="fo-h">Updates</h4><p class="fo-note">You have Forge <b>' + esc((UI.upd && UI.upd.current) || "") + "</b>. Forge only updates to numbered releases, and only when you say so.</p>" +
+      '<div class="actions" style="justify-content:flex-start;margin-top:8px">' + btn(UI.busy === "check" ? "Checking…" : "Check for updates", "check-update", UI.busy ? " disabled" : "", "small") + "</div>" +
       actions(btn("Show the walkthrough", "go", ' data-v="tour"') + btn("Close", "close", "", "go"));
   }
 
@@ -216,12 +218,54 @@
       '<div class="fo-list flat">' + keys.map((k) =>
         '<div class="fo-row' + (k.needed ? " ask" : "") + '"><div><b>' + esc(k.label) + '</b> <span class="fo-pill ' + (k.set ? "on" : "") + '">' + (k.set ? "Set" : "Not set") + "</span>" +
         (k.needed ? ' <span class="fc-tag st fo-power">needed</span>' : "") +
-        "<small>For: " + esc(k.neededFor) + "." + (k.note ? " " + esc(k.note) : "") + "</small></div>" +
+        (k.rotateDue ? ' <span class="fc-tag st fo-power">time to rotate</span>' : "") +
+        "<small>For: " + esc(k.neededFor) + "." + (k.note ? " " + esc(k.note) : "") + "</small>" +
+        (k.set ? "<small>" + (k.ageDays === null ? "Added before Forge kept dates." : "Added " + ago(k.ageDays) + ".") + "</small>" : "") +
+        (UI.rotate === k.name ? rotateSteps(k) : "") + "</div>" +
         '<div class="fo-btns">' +
         '<a class="fc-btn small" href="' + esc(k.getUrl) + '" target="_blank" rel="noopener noreferrer">Get a key</a>' +
-        (st.local ? btn(k.set ? "Change" : "Add key", "key", ' data-v="' + esc(k.name) + '"', "small" + (k.set ? "" : " go")) : "") +
+        (!st.local ? "" : k.rotateDue && UI.rotate !== k.name ? btn("Rotate", "rotate", ' data-v="' + esc(k.name) + '"', "small go")
+          : UI.rotate === k.name ? "" : btn(k.set ? "Change" : "Add key", "key", ' data-v="' + esc(k.name) + '"', "small" + (k.set ? "" : " go"))) +
         "</div></div>").join("") + "</div>" +
       (st.local ? '<div class="actions" style="margin-top:8px;justify-content:flex-start">' + btn("Refresh", "recheck", "", "small ghost") + "</div>" : "");
+  }
+
+  function ago(d) { return d < 1 ? "today" : d === 1 ? "yesterday" : d < 60 ? d + " days ago" : Math.round(d / 30) + " months ago"; }
+
+  function rotateSteps(k) {
+    return '<ol class="fo-steps fo-rotate">' +
+      '<li><b>Make a new key</b> on ' + esc(k.label) + '\'s page. <a href="' + esc(k.getUrl) + '" target="_blank" rel="noopener noreferrer">Open it</a></li>' +
+      "<li><b>Save the new key here.</b> " + btn("Paste new key", "key", ' data-v="' + esc(k.name) + '"', "small go") + "</li>" +
+      "<li><b>Delete the old key</b> on the same page, so it stops working. " + '<a href="' + esc(k.getUrl) + '" target="_blank" rel="noopener noreferrer">Open it</a></li></ol>' +
+      '<div class="fo-confirm">' + btn("Remind me in 30 days", "snooze", ' data-v="' + esc(k.name) + '"', "small") + btn("Close", "rotate", ' data-v=""', "small ghost") + "</div>";
+  }
+
+  /* ---------- update ---------- */
+  function update() {
+    const u = UI.upd;
+    if (!u) return head("Updates") + '<p class="fc-empty">Checking…</p>';
+    if (UI.busy === "updating") return head("Updating Forge") + '<p class="fo-lede">' + esc(UI.msg || "Updating…") + "</p>";
+    if (!u.available) return head("You're up to date", "You have Forge <b>" + esc(u.current) + "</b>, the newest release.") + actions(btn("Close", "close", "", "go"));
+    const notes = (u.notes || []).map((r) => '<h4 class="fo-h">' + esc(r.version) + (r.date ? " · " + esc(r.date) : "") + "</h4>" +
+      (r.notes.length ? '<ul class="fo-steps">' + r.notes.map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>" : '<p class="fo-note">Small fixes.</p>')).join("");
+    return head("Forge " + u.latest + " is ready", "You have " + esc(u.current) + ". Here's what's new:") + notes +
+      (UI.msg ? '<div class="fc-banner" style="margin-top:14px">' + esc(UI.msg) + "</div>" : "") +
+      '<p class="fo-note">Updating takes a few seconds. The Console restarts by itself, and your projects pick up the new version right away.</p>' +
+      actions(btn("Later", "close") + btn("Update now", "do-update", "", "go"));
+  }
+
+  async function checkUpdate(fresh) {
+    try { UI.upd = await API().updateStatus(fresh); } catch (e) { UI.upd = null; }
+    const b = document.getElementById("fo-update");
+    if (b) { b.hidden = !(UI.upd && UI.upd.available); if (UI.upd && UI.upd.available) b.textContent = "Update to " + UI.upd.latest; }
+    return UI.upd;
+  }
+
+  async function refreshBadges() {
+    try { UI.st = await API().state(); } catch (e) { return; }
+    const n = (UI.st.keys || []).filter((k) => k.needed || k.rotateDue).length;
+    const c = document.querySelector('[data-fo="connections"]');
+    if (c) c.innerHTML = "Connections" + (n ? ' <span class="fc-badge" title="' + n + ' key(s) need attention">' + n + "</span>" : "");
   }
 
   function claudeCmd(p) {
@@ -230,7 +274,7 @@
 
   function paint() {
     const sheet = document.getElementById("fo-sheet"); if (!sheet) return;
-    sheet.innerHTML = UI.kind === "tour" ? tour() : UI.kind === "add" ? add() : UI.kind === "how" ? how() : UI.kind === "connections" ? connections() : "";
+    sheet.innerHTML = UI.kind === "tour" ? tour() : UI.kind === "add" ? add() : UI.kind === "how" ? how() : UI.kind === "connections" ? connections() : UI.kind === "update" ? update() : "";
     const f = document.getElementById("fo-filter");
     if (f && UI.focusFilter) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   }
@@ -252,6 +296,32 @@
     if (a === "gh-login") {
       try { const r = await API().githubLogin(); UI.msg = r.message || "Finish signing in, then press I signed in."; } catch (e) { UI.msg = e.message; }
       return paint();
+    }
+    if (a === "rotate") { UI.rotate = v; return paint(); }
+    if (a === "snooze") {
+      try { await API().snoozeKey(v); UI.rotate = ""; await refresh(); refreshBadges(); toast("I'll remind you in 30 days"); } catch (e) { toast(e.message); }
+      return paint();
+    }
+    if (a === "check-update") {
+      UI.busy = "check"; paint();
+      await checkUpdate(true); UI.busy = "";
+      if (UI.upd && UI.upd.available) return open("update");
+      toast(UI.upd ? "You're up to date (" + UI.upd.current + ")" : "Couldn't check right now"); return paint();
+    }
+    if (a === "do-update") {
+      UI.busy = "updating"; UI.msg = "Updating to " + UI.upd.latest + "…"; paint();
+      try {
+        const r = await API().applyUpdate();
+        if (r.unchanged) { UI.busy = ""; UI.msg = ""; await checkUpdate(true); return paint(); }
+        UI.msg = "Updated to " + r.to + ". Restarting the Console…"; paint();
+        const want = r.to;
+        for (let i = 0; i < 40; i++) {
+          await new Promise((res) => setTimeout(res, 1500));
+          try { const s2 = await API().updateStatus(false); if (s2 && s2.current === want) { location.reload(); return; } } catch (e) { /* restarting */ }
+        }
+        UI.msg = "Updated. Close this tab and open the Console again (forge-console)."; paint();
+      } catch (e) { UI.busy = ""; UI.msg = e.message; paint(); }
+      return;
     }
     if (a === "key") {
       try { const r = await API().addKey(v); UI.msg = r.message || ""; } catch (e) { UI.msg = e.message; }
@@ -303,6 +373,13 @@
 
   window.ForgeOnboard = {
     open,
+    /** Run once when the Console loads: walkthrough, update check, key badges. */
+    init() {
+      this.maybeTour();
+      checkUpdate(false);
+      refreshBadges();
+      setInterval(() => { checkUpdate(false); refreshBadges(); }, 6 * 3600000);
+    },
     /** Show the walkthrough once, the first time the Console opens. */
     maybeTour() {
       let seen = false; try { seen = localStorage.getItem(TOUR_KEY) === "1"; } catch (e) {}
