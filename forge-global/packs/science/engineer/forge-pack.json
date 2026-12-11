@@ -1,0 +1,12 @@
+{
+  "name": "engineer",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Engineering problem-solving across disciplines (mechanical, civil, electrical, chemical), design, analysis, specifications, and failure modes.",
+  "lead_agent": "Lead Engineer",
+  "team": ["Lead Engineer", "Researcher", "Safety Reviewer"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["engineering", "mechanical", "civil", "electrical", "chemical", "safety", "design-analysis", "failure-modes"]
+}

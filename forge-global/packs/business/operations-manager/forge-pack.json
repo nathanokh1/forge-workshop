@@ -1,0 +1,12 @@
+{
+  "name": "operations-manager",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Process design, efficiency analysis, SOPs, supply chain, vendor management, and KPI tracking for operations leaders.",
+  "lead_agent": "Lead Operations Manager",
+  "team": ["Lead Operations Manager", "Data Analyst", "Process Designer"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["operations", "process", "sop", "efficiency", "supply-chain", "vendor", "kpi", "lean", "six-sigma"]
+}

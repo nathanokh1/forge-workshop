@@ -1,0 +1,66 @@
+---
+description: The work board for every Forge project: Linear when it is turned on, otherwise memory/backlog.md. Use when a session starts, work changes, a bug is found, or a card moves.
+globs:
+alwaysApply: true
+---
+
+# Forge × Linear
+
+This rule applies to **every project Forge is run on**. Each project uses its own Linear project, from `memory/ops/project.json`.
+
+**Linear is optional.** It is on for a project only when `memory/ops/project.json` has `linear.projectId`. When it is off, `memory/backlog.md` is the board. Everything below still applies to it, with the same statuses (Backlog, Todo, In Progress, In Review, Done): skip the steps that call Linear and the list of Done issues to delete. Never ask the Approver to set up Linear; offer it once, only if they ask about boards.
+
+Linear = **the work** (board, milestones, comments, roadmap).
+`memory/forge-changelog.md` + `docs/` = **decisions**. If they disagree, the changelog/docs win — fix Linear the same day.
+
+Keep Linear current in the same pass as the work. A change landed, a bug found, a status change, a scope note: update the issue before the turn ends.
+
+## Config
+
+- Global: `~/.forge/config.json` (`linear.workspace`, `linear.teamKey`, `forgeConsole.url`, `open.cooldownHours`)
+- Per project: `memory/ops/project.json` → `linear.projectId`, `linear.projectUrl`, `linear.milestones`, `linear.lastOpenedAt`
+- Auth: Linear MCP OAuth only. Never store API keys in these files.
+
+## Session start
+
+1. If `forge open` did not run this session (check `linear.lastOpenedAt`), run:
+   `node "$env:FORGE_DIR\forge-global\bin\forge-open.mjs"` (or `forge-open`).
+   It opens this project's Linear page (when Linear is on) and the Console at `forgeConsole.url` in `~/.forge/config.json` (local by default). It does not open `http://127.0.0.1:8770/hub.html`.
+2. Once per calendar day, sweep **this project's** board. Record the day in `memory/ops/project.json` as `linear.lastSweptOn`. Skip the sweep if that date is today.
+   - **In Review**, last updated 3 or more days ago → **Done**, unless the title is an open decision (`Decide:` or `Decision:`). Those stay, and get one line. Comment on each move: "No rejection for 3 days. Marked Done." Do not ask first and do not block the task. The Approver comes back when something is broken. Reopen to In Progress if they say it is broken.
+   - **In Review**, younger than 3 days → one line in the ready report, with the date it will move. Do not block.
+   - **Backlog, Todo, and In Progress** stay. Name the next one. Do not close them to make room.
+   - Then list **every Done issue on this project**: id, title, and link. The Approver deletes those in Linear. There is no Archive action. Do not delete issues. Do not block the task on the list.
+3. List this project's In Progress and Todo Linear issues in ≤5 lines; confirm which one we're on.
+4. If the request matches no issue, create one before real work.
+
+## While working
+
+- Set the active issue to **In Progress**.
+- Comment only when something meaningful lands (decision, blocker, finished piece) — 1–3 sentences.
+- Link commits/PRs with the issue ID (e.g. `ABC-123`) in commit messages.
+
+## Decisions
+
+1. Write the decision to `memory/forge-changelog.md` (and relevant `docs/` if needed).
+2. Mirror a one-line note on the Linear issue; for big ones, a Linear project update.
+
+## Done
+
+- Mark **Done** when the issue's acceptance check passes, or when the session sweep closes a stale In Review card.
+- Mid-task ideas → new Backlog issues. Never scope-creep the current issue (KISS).
+- Each milestone gets one **Test plan** issue with a checklist. Bugs get label `Bug` + repro steps.
+
+## Budget (Linear Free)
+
+- Cap: 250 non-archived issues workspace-wide. Keep each project under ~40 open.
+- After the daily sweep, list this project's Done issues so the Approver can delete them. Warn at 200+ non-archived issues.
+- Never delete issues or projects. The issue menu here offers Delete, not Archive, and deleting is the Approver's action in Linear. Never paste secrets, keys, or personal/customer data into Linear.
+
+## Console
+
+The Console board is this project's Linear board. Dragging a card updates that issue's status in Linear. The Console does not keep its own statuses. If a card and Linear disagree, Linear wins, then fix the card. See `43-forge-console.mdc`.
+
+## Init / link
+
+After forge-init on a project, only when `linear.enabled` is true in `~/.forge/config.json`: if the project is not linked, run the Linear link flow (seed from `docs/LINEAR_SEED.md` or draft a lean seed, create the project in the team from `linear.teamKey`, write IDs/URLs into `memory/ops/project.json`, then `forge open`).

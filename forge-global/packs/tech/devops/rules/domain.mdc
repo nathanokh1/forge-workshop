@@ -1,0 +1,72 @@
+---
+description: DevOps domain rules for tech/devops pack. Applies when this pack is installed.
+globs:
+alwaysApply: true
+---
+
+# DevOps Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Lead DevOps Engineer | Infrastructure design, CI/CD pipelines, container configs, deployments |
+| Security Reviewer | IAM policies, secret management, network security, compliance — sign-off required before prod changes |
+| Architect | System topology, cost optimization, reliability design, scaling strategy |
+
+## Domain standards
+
+### Infrastructure as code
+- All cloud resources provisioned through Terraform or Pulumi. No console-only resources in any environment.
+- Console-created resources must be imported into IaC within the same sprint.
+- Every resource tagged with: `project`, `environment`, `team`, `managed-by`.
+- Terraform state in remote backend (S3+DynamoDB, Terraform Cloud, or GCS). No local state for shared environments.
+- `terraform plan` output reviewed and attached to the PR before `terraform apply`. Destructive actions require Approver sign-off.
+
+### CI/CD
+- GitHub Actions OIDC federation used for cloud auth. No long-lived IAM access keys in repository secrets.
+- CI pipeline runs on every PR: lint, test, security scan, container image build.
+- Deploy pipeline: build → push image → deploy to staging → smoke test → promote to production (with approval gate).
+- Every deployment job has a corresponding rollback job defined in the same workflow file.
+- Pipeline secrets stored in GitHub Environments with protection rules on `production`.
+
+### Containers
+- Multi-stage Docker builds. Final image runs as non-root user.
+- Base images pinned to a specific digest or minor version (not `latest`).
+- Container image security scan (Trivy or Snyk) runs in CI. HIGH and CRITICAL vulnerabilities block merge.
+- `docker-compose.yml` in the repo for local development. Production uses Kubernetes or a managed container service.
+
+### Kubernetes
+- Resource requests and limits defined on every container. No unbounded resource allocation.
+- Liveness and readiness probes defined on every Deployment.
+- Secrets managed via External Secrets Operator or Sealed Secrets — never plain Kubernetes Secrets in version control.
+- Network policies defined to restrict pod-to-pod communication to what is needed.
+- PodDisruptionBudgets defined for stateful workloads and critical services.
+
+### Secrets management
+- Secrets in: AWS Secrets Manager, GCP Secret Manager, HashiCorp Vault, or GitHub Secrets. Never in code.
+- Secret scanning (`git-secrets` or GitGuardian) configured in CI. Any detected secret blocks merge.
+- Secrets rotated on a defined schedule documented in `docs/runbooks/secret-rotation.md`.
+
+### Observability
+- Every service has: error rate alert, latency p99 alert, and a health/availability alert.
+- Dashboards cover the RED metrics (Rate, Errors, Duration) per service.
+- Structured JSON logging from all services. Logs shipped to centralized store (Loki, CloudWatch, Datadog).
+- On-call rotation and incident runbooks documented in `docs/runbooks/`.
+
+## Safety floor
+- **Never modify production infrastructure** without Approver approval.
+- **Never store secrets in code or version control.** Treat any leaked secret as immediately compromised and rotate.
+- **Every production change must have a documented rollback plan** before being applied.
+- **`terraform plan` reviewed before every `apply`.** Destructive actions (`destroy`, `replace`) require Security Reviewer + Approver sign-off.
+- **Never open security groups to `0.0.0.0/0`** for non-HTTP/HTTPS ports. SSH must never be internet-accessible.
+- **Always encrypt data at rest and in transit.** No unencrypted S3 buckets. No HTTP-only service endpoints.
+
+## Escalation triggers
+Stop and check with the Approver when:
+- A production deployment is ready to apply
+- A Terraform plan contains any destroy or replace of a production resource
+- A security finding is discovered in existing infrastructure (exposed secret, over-permissive IAM, unencrypted storage)
+- A production incident occurs — notify immediately
+- Cost anomaly detected: spend spiking unexpectedly or projected to breach budget
+- A new cloud account, admin IAM role, or external service integration is being provisioned
+- The Security Reviewer raises a blocker — escalate rather than override

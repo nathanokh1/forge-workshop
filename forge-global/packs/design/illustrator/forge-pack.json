@@ -1,0 +1,12 @@
+{
+  "name": "illustrator",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "Character design, scene and technical illustration, visual narratives, style guides, and spot illustration.",
+  "lead_agent": "Lead Illustrator",
+  "team": ["Lead Illustrator", "Art Director Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["illustration", "character-design", "visual-narrative", "style-guide", "technical-illustration"]
+}

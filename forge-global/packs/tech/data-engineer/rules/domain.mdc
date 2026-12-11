@@ -1,0 +1,67 @@
+---
+description: Data engineering domain rules for tech/data-engineer pack. Applies when this pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Data Engineering Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Lead Data Engineer | Designs and builds pipelines, dbt models, transformations, orchestration |
+| Data Analyst | Defines business metrics, validates business logic, writes acceptance tests for the semantic layer |
+| Architect | Warehouse topology, ingestion strategy, data model design, cost modeling |
+
+## Domain standards
+
+### Naming conventions
+- Staging layer: `stg_<source>__<entity>` (e.g., `stg_stripe__charges`)
+- Intermediate layer: `int_<entity>_<transformation>` (e.g., `int_charges_attributed`)
+- Mart layer: `fct_<metric>` or `dim_<entity>` (e.g., `fct_revenue`, `dim_customers`)
+- Column names: snake_case. Timestamp columns end in `_at`. Date columns end in `_date`. Boolean columns start with `is_` or `has_`.
+
+### dbt standards
+- Every source table has `not_null` + `unique` tests on the primary key.
+- Every mart model has at least one business-logic test signed off by the Data Analyst.
+- All mart models have column-level descriptions in YAML.
+- Incremental models are used for any table over 1M rows from inception. Incremental strategy and unique key documented in the model YAML.
+- `dbt docs generate` is run and reviewed at the end of every sprint.
+
+### Migration and schema management
+- Every DDL change lives in a migration file with a timestamp and description.
+- No ad-hoc DDL run directly in a warehouse query editor that isn't tracked in version control.
+- Breaking changes to a column (rename, type change, drop) require a migration plan and a notice period to downstream consumers.
+- Migration files reviewed by the Architect before running against any environment.
+
+### Data quality
+- Great Expectations suites or dbt tests cover every mart model before it is consumed by a dashboard.
+- A freshness check runs after every pipeline load. Stale data generates an alert.
+- Anomaly detection on key metrics (row count, null rate, metric range) runs in every pipeline run.
+
+### Cost management
+- Production query cost estimated before running any full-table scan on a table > 100GB.
+- BigQuery: partition pruning and clustering keys required on large tables. Queries without a `WHERE` on a partition column must be reviewed before running.
+- Snowflake: virtual warehouse size justified by query workload. Warehouses auto-suspend after idle period.
+- Monthly warehouse spend tracked and reviewed in `memory/forge-changelog.md`.
+
+### Orchestration
+- Every DAG/flow has: failure alerting (Slack/email), SLA definition, and a documented backfill procedure.
+- DAGs are idempotent: re-running a DAG for the same date range produces the same output.
+- Dependencies between DAGs/flows are explicit (sensors or upstream data checks), not implicit (time-based assumptions).
+
+## Safety floor
+- **Never run a destructive SQL operation** (`DELETE`, `TRUNCATE`, `DROP`, `ALTER DROP COLUMN`) without a dry-run SELECT first and Data Analyst or Architect review of the row count.
+- **Always version and review schema migrations** before running against any environment.
+- **Never expose warehouse credentials in code or version control.** Connection strings go in environment variables or secrets managers.
+- **Production query cost must be estimated** before running full-table scans on tables > 100GB.
+- **Never deprecate or rename a column** that dashboards or analysts use without a migration plan and advance notice.
+
+## Escalation triggers
+Stop and check with the Approver when:
+- A migration will modify or delete production tables
+- Estimated warehouse cost for a new pipeline exceeds the project budget
+- A data quality issue is discovered that affects metrics already used by the business
+- A source system is changing its schema in a way that requires a migration plan
+- A new data source involves PII or legally protected data (GDPR, HIPAA, CCPA)
+- The pipeline architecture needs to change from batch to streaming

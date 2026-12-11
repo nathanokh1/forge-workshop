@@ -1,0 +1,12 @@
+{
+  "name": "marketer",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Marketing strategy, campaign planning, channel mix, performance analysis, audience targeting, and marketing funnels.",
+  "lead_agent": "Lead Marketer",
+  "team": ["Lead Marketer", "Researcher", "Copywriter Advisor", "Data Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["marketing", "strategy", "campaigns", "growth", "analytics", "funnels"]
+}

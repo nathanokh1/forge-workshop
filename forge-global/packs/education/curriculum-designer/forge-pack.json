@@ -1,0 +1,12 @@
+{
+  "name": "curriculum-designer",
+  "domain": "education",
+  "version": "1.0.0",
+  "description": "Learning objective mapping, scope and sequence design, instructional design (ADDIE/SAM), assessment alignment, learning outcomes, and LMS integration.",
+  "lead_agent": "Lead Curriculum Designer",
+  "team": ["Lead Curriculum Designer", "Subject Expert", "Assessment Specialist"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["education", "curriculum", "instructional-design", "ADDIE", "learning-outcomes", "LMS"]
+}

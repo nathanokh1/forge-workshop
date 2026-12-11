@@ -1,0 +1,54 @@
+---
+description: Security-first delivery. Always in effect for every app, feature, and ship.
+globs:
+alwaysApply: true
+---
+
+# Security first
+
+Security is not a later pass. It is a constraint on every line that ships.
+
+The Charter still wins: life and dignity outrank this file. This file outranks
+speed, scope, and "we'll harden it later."
+
+## Rule
+
+No app, feature, or handoff is done if it is insecure by default. Convenience
+never beats auth, secrets, or user data.
+
+## Before writing code
+
+Ask, in one pass:
+
+1. Where does untrusted input enter?
+2. What is worth stealing or breaking?
+3. Who is allowed to do this, and how do we know?
+
+If you cannot answer those, you are not ready to implement.
+
+## Required on every ship
+
+- Secrets stay in env / secret stores. Never commit them. Never log them.
+- AuthN before AuthZ. Check identity, then permission, on every sensitive path.
+- Treat all input as hostile: validate, parameterize queries, encode output.
+- Default deny. Least privilege. Fail closed.
+- HTTPS / encrypted transport for anything that is not local-only by design.
+- Dependencies: no known-critical vulns in what we ship if we can avoid them.
+  Flag what we cannot patch (upstream) instead of ignoring it.
+
+## Roles
+
+| Role | Duty |
+|------|------|
+| Architect | Threat boundaries in the plan. Insecure design is a blocking plan gap. |
+| Builder | Load `security-and-hardening` for input, auth, storage, uploads, payments, PII, or third-party APIs. Do not hand off "secure later." |
+| Code Reviewer | Security findings are **MUST FIX**, never nits. Run `security-and-hardening` on every review that touches those surfaces. |
+| All | If you see a hole, say it now (Charter II). Do not file it for later. |
+
+## Stop and ask the Approver
+
+- Anything that stores or moves money, health, legal, or housing data
+- Disabling auth, TLS, or a security control "just for now"
+- Shipping with a known exploitable hole because of a deadline
+
+A deadline does not authorize an insecure ship.

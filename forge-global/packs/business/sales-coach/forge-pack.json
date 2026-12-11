@@ -1,0 +1,12 @@
+{
+  "name": "sales-coach",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Sales methodology, pipeline management, objection handling, CRM optimization, quota achievement, and call scripts for sales teams.",
+  "lead_agent": "Lead Sales Coach",
+  "team": ["Lead Sales Coach", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["sales", "pipeline", "objections", "crm", "quota", "scripts", "prospecting", "closing", "saas-sales"]
+}

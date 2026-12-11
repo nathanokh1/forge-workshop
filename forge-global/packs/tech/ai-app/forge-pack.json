@@ -1,0 +1,20 @@
+{
+  "name": "ai-app",
+  "domain": "tech",
+  "version": "1.0.0",
+  "description": "AI-powered application development: LLMs, RAG pipelines, evals, vector databases, and system prompt engineering.",
+  "lead_agent": "Lead AI Engineer",
+  "team": ["Lead AI Engineer", "Researcher", "Architect", "Code Reviewer"],
+  "mcps_required": ["github", "brave-search"],
+  "mcps_optional": ["playwright", "filesystem"],
+  "skills": [
+    "ai-app-scaffold",
+    "choose-your-llm",
+    "rag-setup",
+    "evals-and-quality",
+    "error-recovery",
+    "observe-and-iterate",
+    "documentation-update"
+  ],
+  "tags": ["ai", "llm", "rag", "vector-db", "evals", "system-prompts", "openai", "anthropic"]
+}

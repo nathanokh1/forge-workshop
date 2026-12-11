@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Forge Console</title>
+  <meta name="theme-color" content="#0a0a0c" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/forge-console.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/console.css" />
+</head>
+<body>
+  <div class="fc" id="fc-root" data-theme="dark">
+    <script>
+      try {
+        var t = localStorage.getItem("forgeConsole.theme");
+        if (t === "light" || t === "dark") document.getElementById("fc-root").dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <div class="fc-deck">
+      <div class="fc-wrap">
+        <div class="fc-top">
+          <div class="fc-ident">
+            <span class="fc-callsign">Forge · Console</span>
+            <h1 id="fc-pname">Forge</h1>
+          </div>
+          <div class="fc-instruments">
+            <label class="fc-switch">
+              <span class="fc-label">Project</span>
+              <select id="fc-project" aria-label="Project"></select>
+            </label>
+            <div class="fc-readout">
+              <span class="fc-label">Running on</span>
+              <span id="fc-host">This computer</span>
+            </div>
+            <div class="fc-readout">
+              <span class="fc-label">Local</span>
+              <span id="fc-clock">--:--:--</span>
+            </div>
+            <div class="fc-sync" id="fc-sync"></div>
+            <button class="fc-themebtn" id="fc-theme" type="button" data-act="theme" aria-label="Switch to light mode">
+              Light
+            </button>
+          </div>
+        </div>
+        <nav class="fc-tabs" id="fc-nav" aria-label="Console sections"></nav>
+      </div>
+    </div>
+    <main class="fc-wrap fc-main" id="fc-main"></main>
+    <div class="fc-scrim" id="fc-scrim">
+      <div class="fc-sheet" id="fc-sheet" role="dialog" aria-modal="true"></div>
+    </div>
+    <div class="fc-toast" id="fc-toast" role="status"></div>
+  </div>
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"
+    integrity="sha384-BSxuMLxX+FCbTdYec3TbXlnMGEEM2QXTFdtDaveen71o+jswm2J36+xFqp8k4VHM"
+    crossorigin="anonymous"
+  ></script>
+  <script src="/console.js"></script>
+  <script>
+    window.ForgeConsole && window.ForgeConsole.mount();
+  </script>
+</body>
+</html>

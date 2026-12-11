@@ -1,0 +1,12 @@
+{
+  "name": "customer-success",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Customer onboarding, retention strategy, churn prevention, health scoring, and expansion plays for customer success teams.",
+  "lead_agent": "Lead CS Manager",
+  "team": ["Lead CS Manager", "Data Analyst", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["customer-success", "onboarding", "retention", "churn", "health-score", "expansion", "nps", "saas"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "brand-strategist",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Brand positioning, identity development, messaging architecture, competitive differentiation, brand guidelines, and naming.",
+  "lead_agent": "Lead Brand Strategist",
+  "team": ["Lead Brand Strategist", "Researcher", "Designer Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["brand", "positioning", "identity", "messaging", "naming", "strategy"]
+}

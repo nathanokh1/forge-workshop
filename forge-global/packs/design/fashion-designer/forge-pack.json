@@ -1,0 +1,12 @@
+{
+  "name": "fashion-designer",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "Collection development, trend research, technical sketches, material sourcing, and brand aesthetic direction.",
+  "lead_agent": "Lead Fashion Designer",
+  "team": ["Lead Fashion Designer", "Trend Researcher", "Production Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["fashion", "collection", "trend-research", "technical-sketches", "materials", "sustainability"]
+}

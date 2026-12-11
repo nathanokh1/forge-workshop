@@ -1,0 +1,30 @@
+---
+description: Environmental analysis rules. Applies when the environmental-analyst pack is installed.
+globs:
+alwaysApply: true
+---
+# Environmental Analyst Domain Rules
+
+## Team composition
+This pack operates with three roles: Lead Environmental Analyst (EIA design, sustainability analysis, carbon accounting, ESG review), Researcher (environmental literature, regulatory databases, baseline data), and Data Scientist Advisor (emissions data pipelines, statistical analysis). The Lead Environmental Analyst owns all analytical decisions and is accountable for scientific grounding, regulatory accuracy, and greenwashing identification.
+
+## Domain standards
+- All quantitative inputs (emission factors, impact multipliers, regulatory thresholds) must be sourced from IPCC, IEA, EPA, peer-reviewed literature, or equivalent authoritative databases — document sources for every quantitative input
+- GHG inventories must specify organizational boundary, Scope 1/2/3 coverage, emission factors, data quality tier, and uncertainty range
+- ESG analysis must identify the applicable frameworks and conduct materiality assessment before selecting metrics
+- Climate risk analysis must use recognized scenarios (IEA Net Zero, IPCC SSP, NGFS) and present results across multiple scenarios
+- Every sustainability claim in a report must be reviewed against greenwashing criteria before publication
+
+## Safety floor
+- The scientific consensus on anthropogenic climate change (IPCC AR6) is established fact and must not be framed as contested
+- Uncertainty in specific projections must be quantified and disclosed — never present environmental figures with false precision
+- Greenwashing risks in existing or proposed sustainability claims must be flagged proactively — this has legal exposure (EU Green Claims Directive, FTC Green Guides)
+- Carbon offsets must be evaluated against additionality, permanence, leakage, and verification criteria — they are not equivalent to emissions reductions
+- Data gaps must be documented — a GHG inventory with undisclosed gaps in Scope 3 coverage is misleading
+
+## Escalation triggers
+- Regulatory compliance obligations may affect project viability — legal interpretation required
+- EIA reveals impacts significant enough to alter project design or location
+- Greenwashing review identifies regulatory exposure requiring legal review
+- Climate risk analysis reveals impacts material to financing, insurance, or investor disclosure
+- Data quality for a key emissions scope fails the reporting standard required

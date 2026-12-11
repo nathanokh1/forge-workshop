@@ -1,0 +1,12 @@
+{
+  "name": "publisher",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Editorial planning, manuscript development, publishing workflow, distribution strategy, metadata, and rights management.",
+  "lead_agent": "Lead Publisher",
+  "team": ["Lead Publisher", "Editor", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["publishing", "editorial", "manuscript", "distribution", "rights", "metadata"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "activist",
+  "domain": "civic",
+  "version": "1.0.0",
+  "description": "Campaign strategy, policy analysis, narrative development, coalition building, direct action planning, digital organizing, and movement history.",
+  "lead_agent": "Lead Activist Advisor",
+  "team": ["Lead Activist Advisor", "Researcher", "Communications Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["civic", "activism", "campaigns", "policy", "direct-action", "digital-organizing", "movement-history"]
+}

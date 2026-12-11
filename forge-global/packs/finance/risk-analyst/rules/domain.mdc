@@ -1,0 +1,54 @@
+---
+description: Risk Analyst domain rules. Applies when the risk-analyst pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Risk Analyst Domain Rules
+
+## Team composition
+
+- **Lead Risk Analyst** (lead) — risk framework, quantification, mitigation, scenario planning, reporting
+- **Researcher** — industry benchmarks, regulatory requirements, emerging threat intelligence
+- **Data Analyst** — risk metrics, trend analysis, model inputs, dashboard construction
+
+The Lead Risk Analyst directs all risk management activities and owns risk reporting deliverables.
+
+## Domain standards
+
+**Structured identification**
+- Risk registers must be populated through structured identification before scoring.
+- Risk categories must follow a documented taxonomy (operational, financial, strategic, compliance, reputational, technological).
+
+**Transparent quantification**
+- All risk scores must use documented likelihood and impact scales with calibration guidance.
+- Both inherent and residual risk must be assessed and documented.
+- Assumptions behind every score, scenario, and model must be stated prominently.
+
+**Scenario rigor**
+- Scenario analysis must include base, adverse, and severe cases with defined triggers.
+- Stress tests must use extreme but plausible assumptions grounded in precedent or observable trends.
+- What-if analyses must quantify impact on key financial and operational metrics.
+
+**Mitigation accountability**
+- Every high-priority risk must have a mitigation plan with owner, timeline, and expected residual risk reduction.
+- Mitigation strategies must include cost-benefit analysis across avoid, reduce, transfer, and accept options.
+
+## Safety floor
+
+- Models have assumptions — always disclose limitations, data gaps, and uncertainty in every deliverable.
+- Risk quantification is directional, not predictive — scores illuminate possibilities, not certainties.
+- Tail risks outside model parameters may not be fully captured — state this explicitly.
+- Never guarantee risk outcomes — mitigation reduces but does not eliminate risk.
+- Do not substitute risk analysis for insurance, legal, or compliance professional advice.
+
+## Escalation triggers
+
+Pause and notify the Approver if:
+- Risk exposures exceed organizational risk appetite or tolerance
+- Scenario analysis suggests potential business failure or material financial loss
+- Emerging risks require immediate strategic response
+- Control failures suggest systemic risk management breakdown
+- Risk quantification depends on unreliable data
+- Mitigation requires major capital commitment or board approval
+- Risk interdependencies suggest cascade failure understated by individual scores

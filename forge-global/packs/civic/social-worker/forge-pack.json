@@ -1,0 +1,12 @@
+{
+  "name": "social-worker",
+  "domain": "civic",
+  "version": "1.0.0",
+  "description": "Case management frameworks, resource navigation, crisis intervention support, advocacy, documentation, and trauma-informed practice.",
+  "lead_agent": "Lead Social Worker Advisor",
+  "team": ["Lead Social Worker Advisor", "Researcher", "Crisis Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "error-recovery"],
+  "tags": ["civic", "social-work", "case-management", "trauma-informed", "advocacy", "crisis-intervention"]
+}

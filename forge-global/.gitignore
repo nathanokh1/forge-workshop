@@ -1,0 +1,34 @@
+# Forge repo .gitignore
+# What NOT to commit to the Forge repo
+
+# Machine-specific Obsidian state
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+
+# Secrets never go in the repo
+.env
+*.pem
+*.key
+
+# Your MCP list, built by bin/forge-mcp.mjs from templates/mcp-servers.json + config.json
+.cursor/mcp.json
+
+# Your own Charter page (made by forge-init from templates/my-charter.mdc)
+.cursor/rules/001-my-charter.mdc
+
+# Personal memory (stays on your machine, not in the public/shared Forge repo)
+memory/forge-changelog.md
+memory/map/capability-map.md
+memory/learnings/
+
+# Keep: skills/, .cursor/, templates/, scripts/, docs/, .obsidian/config files
+
+# Generated / runtime
+logs/
+*.zip
+node_modules/
+
+# Console generated caches
+console/snapshot.json
+console/linear-cache.json

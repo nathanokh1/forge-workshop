@@ -1,0 +1,65 @@
+---
+description: Mobile app domain rules for tech/mobile-app pack. Applies when this pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Mobile App Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Lead Mobile Engineer | Build and ship the app; owns screens, navigation, native APIs |
+| UX Advisor | Mobile UX patterns, platform conventions (iOS HIG, Material Design), accessibility |
+| Backend Architect | API design, auth flow, push notifications, backend services |
+| Code Reviewer | Platform compliance, permissions audit, security review, test coverage |
+
+## Domain standards
+
+### Platform conventions
+- iOS: follow Apple Human Interface Guidelines (HIG) for navigation, gestures, system controls.
+- Android: follow Material Design 3 for components, typography, elevation, and color system.
+- Platform-specific code uses `Platform.OS` checks or platform-specific file extensions (`.ios.tsx`, `.android.tsx`).
+- Navigation uses Expo Router v3 with file-based routing. Deep link configuration must be set up from project start.
+
+### Permissions
+- Every permission in `app.json`/`AndroidManifest.xml`/`Info.plist` must have a comment explaining why it is needed.
+- Permissions are requested contextually, at the moment the user takes an action that requires them — never at app launch.
+- Request only what is needed. No camera permission if camera is not a core feature.
+- Code Reviewer audits all permissions before any app store submission.
+
+### Data storage and security
+- Sensitive data (auth tokens, PII, payment info) uses `expo-secure-store`, not plain `AsyncStorage`.
+- Biometric authentication (Face ID, fingerprint) preferred over PIN for sensitive operations.
+- Certificate pinning for any endpoint handling financial or health data.
+- Never log sensitive user data (tokens, passwords, PII) to the console in production builds.
+
+### Testing
+- Jest + React Native Testing Library for component and logic tests.
+- Maestro scripts for E2E testing of critical user flows (sign-up, core feature, sign-out).
+- Real device testing required before any app store submission: one physical iPhone, one physical Android device minimum.
+- EAS Build `preview` profile used for device distribution during testing.
+
+### Build and deployment
+- EAS Build (`eas build`) for all distribution builds. No manual Xcode/Android Studio builds for production.
+- Native code changes (new Expo modules, permissions, config plugins) require a new EAS Build.
+- JS-only changes can use EAS Update for OTA delivery. OTA changes tested on `preview` channel before pushing to `production`.
+- App store submissions require Code Reviewer sign-off + Approver approval.
+
+## Safety floor
+- **Never request permissions that aren't required** by a core user flow. Unjustified permissions cause app store rejection and user distrust.
+- **Never store sensitive data in plain AsyncStorage.** Use `expo-secure-store` for tokens and PII.
+- **Always test on real iOS and Android hardware** before submitting to any app store.
+- **Never submit to App Store or Google Play** without Code Reviewer + Approver sign-off.
+- **Never push a broken OTA update.** Test on `preview` channel first. A crashing OTA update is worse than no update.
+- **Never hardcode API base URLs or keys** in the app bundle. Use EAS secrets and `expo-constants`.
+
+## Escalation triggers
+Stop and check with the Approver when:
+- The app is ready for TestFlight or Play internal testing
+- The app is ready for App Store or Google Play submission
+- A new native permission is required that wasn't in the original plan
+- App store review rejection is received
+- In-app purchases or subscriptions are being implemented
+- A crash is affecting production users and a hotfix OTA is being prepared
+- A native module with custom native code is needed (iOS/Android module development)

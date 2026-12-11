@@ -1,0 +1,12 @@
+{
+  "name": "podcast-producer",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Episode planning, interview prep, show notes, episode descriptions, distribution strategy, audience growth, and sponsorship.",
+  "lead_agent": "Lead Podcast Producer",
+  "team": ["Lead Podcast Producer", "Researcher", "Editor Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["podcast", "audio", "production", "interview", "distribution", "sponsorship", "audience"]
+}

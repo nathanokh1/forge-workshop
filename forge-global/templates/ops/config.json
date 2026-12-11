@@ -1,0 +1,19 @@
+{
+  "poll_interval_seconds": 60,
+  "max_runs_per_hour": 6,
+  "max_concurrent": 1,
+  "night_mode": {
+    "enabled": true,
+    "start": "22:00",
+    "end": "07:00"
+  },
+  "spawn_mode": "prompt_file",
+  "model": "composer-2.5",
+  "roles_enabled": ["ideation", "researcher", "architect", "builder", "code-reviewer", "skill-smith"],
+  "_notes": {
+    "spawn_mode": "prompt_file = orchestrator writes memory/ops/next-prompt.md for you to paste. sdk_local = orchestrator starts the agent itself via Cursor SDK (needs CURSOR_API_KEY, and spends on your Cursor account).",
+    "max_runs_per_hour": "Hard spend cap. Counted from real spawn events in events.jsonl, not a counter that a crash could leave stale.",
+    "max_concurrent": "How many agents may be working at once. Raise to 2 only after watching one run cleanly.",
+    "charter": "Autonomous spawn refuses to run if .cursor/rules/000-charter.mdc is missing or altered."
+  }
+}

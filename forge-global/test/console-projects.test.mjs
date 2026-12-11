@@ -1,0 +1,139 @@
+/**
+ * Console Welcome screen: list folders, add Forge to one, and the local-only guards.
+ * Run: node --test forge-global/test/
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkCandidate, listCandidates, runForgeInit } from "../console/lib/projects.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SERVER = path.resolve(HERE, "..", "console", "server.mjs");
+
+function sandbox() {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "forge-welcome-")));
+  const projects = path.join(base, "Projects");
+  for (const d of ["already", "app", "notes", ".hidden"]) fs.mkdirSync(path.join(projects, d), { recursive: true });
+  fs.mkdirSync(path.join(projects, "already", "memory", "ops"), { recursive: true });
+  fs.writeFileSync(path.join(projects, "already", "memory", "ops", "project.json"), "{}");
+  fs.mkdirSync(path.join(projects, "app", ".git"));
+  fs.writeFileSync(path.join(projects, "app", "README.md"), "# app\n");
+  return { base, projects, config: { projectsPath: projects } };
+}
+
+test("lists only folders that aren't in Forge yet, git repos first", () => {
+  const { projects, config } = sandbox();
+  const { root, folders } = listCandidates(config, {});
+  assert.equal(root, projects);
+  assert.deepEqual(folders.map((f) => f.name), ["app", "notes"]);
+  assert.equal(folders[0].git, true);
+});
+
+test("refuses folders outside the projects folder, and ones already added", () => {
+  const { base, projects, config } = sandbox();
+  assert.equal(checkCandidate(base, config, {}).ok, false);
+  assert.equal(checkCandidate(path.join(projects, "app", ".git"), config, {}).ok, false);
+  assert.equal(checkCandidate(path.join(projects, "already"), config, {}).ok, false);
+  assert.equal(checkCandidate(path.join(projects, "app"), config, {}).ok, true);
+  assert.equal(checkCandidate(path.join(projects, "..", "Projects", "app"), config, {}).ok, true);
+});
+
+test("Add to Forge runs forge-init in that folder", { skip: process.platform === "win32" }, async () => {
+  const { projects } = sandbox();
+  const dir = path.join(projects, "app");
+  const cfg = path.join(path.dirname(projects), "config.json");
+  const r = await runForgeInit(dir, { ...process.env, HOME: path.dirname(projects), FORGE_CONFIG: cfg });
+  assert.equal(r.ok, true, r.output);
+  assert.ok(fs.existsSync(path.join(dir, "memory", "ops", "project.json")));
+  assert.ok(fs.existsSync(path.join(dir, "AGENTS.md")));
+  const saved = JSON.parse(fs.readFileSync(cfg, "utf8"));
+  assert.ok(saved.projects.some((p) => p.path === dir), "registered in the test config, not the real one");
+});
+
+async function startServer(env) {
+  const port = 18000 + Math.floor(Math.random() * 1000);
+  const child = spawn(process.execPath, [SERVER], { env: { ...env, FORGE_CONSOLE_PORT: String(port) }, stdio: "ignore" });
+  for (let i = 0; i < 50; i++) {
+    try { await fetch(`http://127.0.0.1:${port}/api/console/welcome`); return { child, port }; } catch { await new Promise((r) => setTimeout(r, 100)); }
+  }
+  child.kill(); throw new Error("server did not start");
+}
+
+test("server: add is refused from other sites and without the Console header", { skip: process.platform === "win32" }, async () => {
+  const { base, projects } = sandbox();
+  const forgeDir = path.join(base, "forgecfg");
+  fs.mkdirSync(forgeDir);
+  fs.writeFileSync(path.join(forgeDir, "config.json"), JSON.stringify({ projectsPath: projects }));
+  const env = { ...process.env, HOME: base, USERPROFILE: base, FORGE_CONFIG: path.join(forgeDir, "config.json"), FORGE_CONSOLE_SNAPSHOT: path.join(base, "snap.json") };
+  delete env.FORGE_DIR;
+  const { child, port } = await startServer(env);
+  try {
+    const url = `http://127.0.0.1:${port}/api/console/add`;
+    const body = JSON.stringify({ path: path.join(projects, "notes") });
+    const json = { "Content-Type": "application/json" };
+
+    const w = await (await fetch(`http://127.0.0.1:${port}/api/console/welcome`)).json();
+    assert.deepEqual(w.folders.map((f) => f.name), ["app", "notes"]);
+
+    assert.equal((await fetch(url, { method: "POST", headers: json, body })).status, 403, "no Console header");
+    assert.equal((await fetch(url, { method: "POST", headers: { ...json, "X-Forge-Console": "1", Origin: "https://evil.example" }, body })).status, 403, "other origin");
+    assert.equal((await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain", "X-Forge-Console": "1" }, body })).status, 403, "not JSON");
+    const outside = await fetch(url, { method: "POST", headers: { ...json, "X-Forge-Console": "1" }, body: JSON.stringify({ path: base }) });
+    assert.equal(outside.status, 400, "outside the projects folder");
+
+    const ok = await fetch(url, { method: "POST", headers: { ...json, "X-Forge-Console": "1", Origin: `http://127.0.0.1:${port}` }, body });
+    assert.equal(ok.status, 200, await ok.clone().text());
+    assert.ok(fs.existsSync(path.join(projects, "notes", "memory", "ops", "project.json")));
+  } finally {
+    child.kill();
+  }
+});
+
+test("forge-config finds the install it lives in when FORGE_DIR isn't set", async () => {
+  const { configPath } = await import("../bin/forge-config.mjs");
+  const own = path.resolve(HERE, "..", "..");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "forge-home-"));
+  const p = configPath({});
+  assert.ok(p === path.join(own, "config.json") || p.startsWith(os.homedir()), p);
+  assert.equal(configPath({ FORGE_CONFIG: path.join(home, "x.json") }), path.join(home, "x.json"));
+  assert.equal(configPath({ FORGE_DIR: home }), path.join(home, "config.json"));
+});
+
+test("project agents stay in the project; old folder link converts safely", { skip: process.platform === "win32" }, async () => {
+  const { projects } = sandbox();
+  const forgeGlobal = path.resolve(HERE, "..");
+  const globalAgents = path.join(forgeGlobal, ".cursor", "agents");
+  const before = fs.readdirSync(globalAgents).sort();
+  const dir = path.join(projects, "app");
+  // Old layout: the whole folder linked to the global agents.
+  fs.mkdirSync(path.join(dir, ".cursor"), { recursive: true });
+  fs.symlinkSync(globalAgents, path.join(dir, ".cursor", "agents"));
+  const cfg = path.join(path.dirname(projects), "config.json");
+  const r = await runForgeInit(dir, { ...process.env, HOME: path.dirname(projects), FORGE_CONFIG: cfg });
+  assert.equal(r.ok, true, r.output);
+  const projAgents = path.join(dir, ".cursor", "agents");
+  assert.equal(fs.lstatSync(projAgents).isSymbolicLink(), false, "now a real folder");
+  assert.deepEqual(fs.readdirSync(globalAgents).sort(), before, "global agents untouched");
+  assert.deepEqual(fs.readdirSync(projAgents).sort(), before.filter((f) => f.endsWith(".md")));
+  // A project's own agent stays in the project.
+  fs.writeFileSync(path.join(projAgents, "pack-demo.md"), "# demo\n");
+  assert.equal(fs.existsSync(path.join(globalAgents, "pack-demo.md")), false);
+});
+
+test("new users get only the safe MCP servers; config turns others on", async () => {
+  const { buildMcp, enabledServers } = await import("../bin/forge-mcp.mjs");
+  const catalog = JSON.parse(fs.readFileSync(path.resolve(HERE, "..", "templates", "mcp-servers.json"), "utf8"));
+  assert.deepEqual(enabledServers(catalog, {}).sort(), ["agentmemory", "github", "playwright"]);
+  const on = Object.keys(buildMcp(catalog, { linear: { enabled: true }, mcp: { enable: ["filesystem"], disable: ["playwright"] } }).mcpServers).sort();
+  assert.deepEqual(on, ["agentmemory", "filesystem", "github", "linear"]);
+});
+
+test("forge-release picks the newest real version tag", async () => {
+  const { newestTag } = await import("../bin/forge-release.mjs");
+  assert.equal(newestTag(["v0.9.0", "v0.10.0", "v0.10.0-rc", "v0.2.1", "junk"]), "v0.10.0");
+  assert.equal(newestTag([]), "");
+});

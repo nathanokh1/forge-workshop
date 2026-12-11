@@ -1,0 +1,18 @@
+{
+  "approver": "",
+  "projectsPath": "",
+  "projects": [],
+  "sharedLibrary": "",
+  "linear": {
+    "enabled": false,
+    "workspace": "",
+    "teamKey": "",
+    "preferDesktopApp": true
+  },
+  "forgeConsole": {
+    "url": "http://127.0.0.1:8771"
+  },
+  "open": {
+    "cooldownHours": 4
+  }
+}

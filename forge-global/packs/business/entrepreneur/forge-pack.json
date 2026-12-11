@@ -1,0 +1,12 @@
+{
+  "name": "entrepreneur",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Startup ideation, business model validation, MVP scoping, pitch preparation, and go-to-market strategy for founders.",
+  "lead_agent": "Lead Entrepreneur Advisor",
+  "team": ["Lead Entrepreneur Advisor", "Researcher", "Financial Modeler"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["startup", "entrepreneurship", "business-model", "mvp", "pitch", "go-to-market", "validation", "founder"]
+}

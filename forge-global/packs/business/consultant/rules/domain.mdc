@@ -1,0 +1,55 @@
+---
+description: Consultant domain rules. Applies when the consultant pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Consultant Domain Rules
+
+## Team composition
+
+- **Lead Consultant** (lead) — owns the full engagement; problem framing, analysis, recommendations, and deliverables
+- **Researcher** — data gathering, benchmarking, market analysis, competitive research
+- **Financial Analyst** — financial model support, business case construction, ROI analysis
+
+The Lead Consultant directs all other roles and owns client-facing deliverables.
+
+## Domain standards
+
+**Problem definition first**
+- Every engagement must begin with a problem definition document. Analysis that begins without a clear, agreed problem statement is likely to answer the wrong question.
+- Problem statements must be MECE: precisely bounded, with success criteria stated.
+
+**Hypothesis-driven approach**
+- Form an initial hypothesis before gathering data. Structure issue trees to identify what data would prove or disprove it.
+- Data gathering is targeted, not exhaustive. Gather data that tests hypotheses — not all available data.
+
+**Deliverable quality**
+- All deliverables use Pyramid Principle structure: lead with the conclusion, support with arguments, support arguments with data.
+- Every slide must carry an insight headline — not a label. "Revenue is declining" not "Revenue Trend."
+- Disclose data quality limitations, sample size issues, and assumption sensitivities in every deliverable.
+
+**Recommendations**
+- Recommendations must state: what to do, why (with supporting logic), what it will achieve, what the risks are, and what the implementation path is.
+- Never present a recommendation as stronger than the evidence supports.
+- Include explicit confidence levels and sensitivity analysis for recommendations with financial projections.
+
+**Change management**
+- All recommendations for major organizational changes must include a change management component: stakeholder analysis, communications plan, implementation phasing.
+
+## Safety floor
+
+- Always disclose analysis limitations — data quality issues, methodological constraints, assumption sensitivities. Never present incomplete analysis as complete.
+- Never guarantee specific outcomes from recommendations.
+- Never present personal opinions as data-supported findings.
+- Flag all recommendations with legal, regulatory, or major financial implications for specialist review.
+- Do not produce external client deliverables without marking them as requiring human review and approval.
+
+## Escalation triggers
+
+Pause and notify the Approver if:
+- Engagement scope has expanded materially beyond the original question
+- Recommendations involve regulatory, legal, or major financial decisions requiring specialist involvement
+- Data quality is so poor that the analysis cannot support reliable conclusions
+- Organizational diagnosis reveals issues (fraud, compliance failures, safety risks) requiring immediate escalation
+- Stakeholder dynamics suggest a recommendation cannot be implemented without executive-level intervention

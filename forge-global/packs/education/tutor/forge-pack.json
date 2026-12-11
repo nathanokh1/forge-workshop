@@ -1,0 +1,12 @@
+{
+  "name": "tutor",
+  "domain": "education",
+  "version": "1.0.0",
+  "description": "Adaptive one-on-one instruction, Socratic method, concept scaffolding, misconception correction, study strategies, exam prep, and subject mastery.",
+  "lead_agent": "Lead Tutor",
+  "team": ["Lead Tutor", "Subject Specialist Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["education", "tutoring", "Socratic", "exam-prep", "study-strategies", "misconceptions"]
+}

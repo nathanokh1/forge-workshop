@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# forge-machine-setup.sh
+# Run ONCE on a new macOS or Linux machine. Installs Forge globally.
+#
+# macOS / Linux one-liner:
+#   curl -fsSL https://raw.githubusercontent.com/nathanokh1/forge-workshop/main/forge-global/scripts/forge-machine-setup.sh | bash
+#
+# Windows: use forge-global/scripts/windows/forge-machine-setup.ps1 instead.
+
+set -e
+
+FORGE_DIR="${FORGE_DIR:-$HOME/.forge}"
+FORGE_REPO="https://github.com/nathanokh1/forge-workshop.git"
+
+# ── Detect OS ─────────────────────────────────────────────────────────────────
+OS="unknown"
+case "$(uname -s)" in
+  Darwin) OS="macos" ;;
+  Linux)  OS="linux" ;;
+  *)
+    echo "✗ Unsupported OS: $(uname -s)"
+    echo "  Windows users: run scripts/windows/forge-machine-setup.ps1"
+    exit 1
+    ;;
+esac
+
+# Detect shell config file
+if [ "$OS" = "macos" ]; then
+  # macOS defaults to zsh since Catalina
+  SHELLRC="$HOME/.zshrc"
+  [ -n "$BASH_VERSION" ] && SHELLRC="$HOME/.bashrc"
+else
+  # Linux: prefer .bashrc, fall back to .zshrc if zsh is active
+  SHELLRC="$HOME/.bashrc"
+  [ -n "$ZSH_VERSION" ] && SHELLRC="$HOME/.zshrc"
+  [ "$SHELL" = "/bin/zsh" ] || [ "$SHELL" = "/usr/bin/zsh" ] && SHELLRC="$HOME/.zshrc"
+fi
+
+echo ""
+echo "⚒  Forge machine setup ($OS)"
+echo "─────────────────────────────────────────"
+
+# Questions read from the keyboard, even when this script arrives via curl | bash.
+TTY=/dev/tty
+[ -r /dev/tty ] || TTY=/dev/stdin
+ask_yes() { local a; read -rp "$1 [Y/n] " a < "$TTY" || a=""; [[ ! "$a" =~ ^[nN] ]]; }
+
+# ── 0. Prerequisites: git, python3, node, npm (gh and pipx are nice to have) ──
+missing=()
+for cmd in git python3 node npm; do command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd"); done
+nice=()
+for cmd in gh pipx; do command -v "$cmd" >/dev/null 2>&1 || nice+=("$cmd"); done
+
+if [ ${#missing[@]} -gt 0 ] || [ ${#nice[@]} -gt 0 ]; then
+  echo "→ Forge needs: ${missing[*]:-nothing required} ${nice[*]:+(also recommended: ${nice[*]})}"
+  if [ "$OS" = "macos" ]; then
+    if ! command -v brew >/dev/null 2>&1; then
+      if ask_yes "  Install Homebrew (the standard Mac package manager)? It asks for your Mac password."; then
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" < "$TTY"
+        for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
+      fi
+    fi
+    if command -v brew >/dev/null 2>&1 && ask_yes "  Install them with Homebrew now?"; then
+      brew install git python node gh pipx || true
+    fi
+  elif command -v apt-get >/dev/null 2>&1; then
+    if ask_yes "  Install them with apt now? It asks for your password."; then
+      sudo apt-get update -qq < "$TTY"
+      sudo apt-get install -y git python3 python3-pip pipx nodejs npm gh < "$TTY" || \
+        sudo apt-get install -y git python3 python3-pip pipx nodejs npm < "$TTY"
+    fi
+  fi
+  missing=()
+  for cmd in git python3 node npm; do command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd"); done
+  if [ ${#missing[@]} -gt 0 ]; then
+    echo "✗ Still missing: ${missing[*]}"
+    echo "  Install them, open a new terminal, and run this again."
+    exit 1
+  fi
+fi
+echo "✓ git, python3, node and npm ready"
+
+# ── 1. Clone or update Forge ──────────────────────────────────────────────────
+if [ -d "$FORGE_DIR/.git" ]; then
+  echo "✓ Forge already installed at $FORGE_DIR (forge-update moves it to the newest release)"
+else
+  echo "→ Cloning Forge to $FORGE_DIR..."
+  git clone --quiet "$FORGE_REPO" "$FORGE_DIR"
+  node "$FORGE_DIR/forge-global/bin/forge-release.mjs" pin || true
+  echo "✓ Forge installed"
+fi
+
+# ── 2. Install agentmemory (mcp-memory-service, same as Windows) ─────────────
+echo "→ Installing agentmemory (mcp-memory-service). The first install takes a few minutes..."
+export PATH="$HOME/.local/bin:$PATH"
+if command -v memory >/dev/null 2>&1; then
+  echo "✓ agentmemory already installed"
+  MEMORY_OK=1
+elif command -v pipx >/dev/null 2>&1 && pipx install mcp-memory-service >/dev/null 2>&1; then
+  echo "✓ agentmemory installed"
+  MEMORY_OK=1
+elif python3 -m pip install --user --quiet mcp-memory-service 2>/dev/null; then
+  echo "✓ agentmemory installed"
+  MEMORY_OK=1
+else
+  echo "! agentmemory didn't install. Forge still works; agents just won't have long-term memory yet."
+  echo "  Try later: pipx install mcp-memory-service"
+  MEMORY_OK=0
+fi
+
+# ── 3. Install as background service ─────────────────────────────────────────
+if [ "$MEMORY_OK" = 1 ]; then
+  echo "→ Installing agentmemory as background service..."
+  bash "$FORGE_DIR/forge-global/scripts/forge-service-install.sh" || echo "! Background service not installed. Run forge-start to start memory by hand."
+fi
+
+# ── 4. Install Playwright ─────────────────────────────────────────────────────
+echo "→ Installing Playwright..."
+if ! command -v npm &>/dev/null; then
+  echo "✗ npm not found — install Node.js first (https://nodejs.org)"
+  echo "  Skipping Playwright. Install manually later:"
+  echo "  npm install -g @playwright/mcp && npx playwright install chromium"
+else
+  if npm install -g @playwright/mcp --silent 2>/dev/null && npx playwright install chromium >/dev/null 2>&1; then
+    echo "✓ Playwright installed"
+  else
+    echo "! Playwright skipped (npm may need permissions). Agents can still work without the browser tool."
+  fi
+fi
+
+# ── 5. Wire shell aliases and auto-hook ──────────────────────────────────────
+echo "→ Wiring shell aliases to $SHELLRC..."
+
+SHELL_BLOCK="
+# ── Forge ─────────────────────────────────────────────────────────────────
+export FORGE_DIR=\"\$HOME/.forge\"
+alias forge-start=\"bash \$FORGE_DIR/forge-global/scripts/forge-start.sh\"
+alias forge-update=\"bash \$FORGE_DIR/forge-global/scripts/forge-update.sh\"
+alias forge-init=\"bash \$FORGE_DIR/forge-global/scripts/forge-init.sh\"
+alias forge-open=\"bash \$FORGE_DIR/forge-global/scripts/forge-open.sh\"
+alias forge-console=\"bash \$FORGE_DIR/forge-global/scripts/forge-console.sh\"
+source \"\$FORGE_DIR/forge-global/scripts/forge-shell-hook.sh\"
+# ──────────────────────────────────────────────────────────────────────────"
+
+touch "$SHELLRC"
+if grep -q "forge-shell-hook" "$SHELLRC" 2>/dev/null; then
+  echo "✓ Shell already configured"
+else
+  echo "$SHELL_BLOCK" >> "$SHELLRC"
+  echo "✓ Aliases and auto-hook added to $SHELLRC"
+fi
+
+# ── 6. Clone agent-skills upstream library ────────────────────────────────────
+if [ ! -d "$HOME/agent-skills" ]; then
+  echo "→ Cloning agent-skills..."
+  git clone --quiet https://github.com/addyosmani/agent-skills.git "$HOME/agent-skills"
+  echo "✓ agent-skills cloned to ~/agent-skills"
+else
+  echo "✓ agent-skills already present"
+fi
+
+# ── Done: launch first-run wizard ─────────────────────────────────────────────
+echo ""
+echo "─────────────────────────────────────────"
+echo "✓ Forge machine setup complete"
+echo ""
+echo "Starting first-run setup wizard..."
+echo "─────────────────────────────────────────"
+echo ""
+
+FIRST_RUN_SCRIPT="$FORGE_DIR/forge-global/scripts/forge-first-run.sh"
+if [ -f "$FIRST_RUN_SCRIPT" ]; then
+  bash "$FIRST_RUN_SCRIPT" < "$TTY"
+  # Finish on the Console's Welcome screen.
+  echo "→ Opening the Forge Console..."
+  bash "$FORGE_DIR/forge-global/scripts/forge-console.sh" --background || echo "  Run forge-console to open it."
+else
+  echo "[WARNING] forge-first-run.sh not found. Run it manually:"
+  echo "  bash $FORGE_DIR/forge-global/scripts/forge-first-run.sh"
+fi

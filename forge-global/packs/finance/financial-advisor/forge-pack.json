@@ -1,0 +1,12 @@
+{
+  "name": "financial-advisor",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Personal and business financial planning, investment strategy, portfolio construction, and retirement planning — general information only, not licensed advice.",
+  "lead_agent": "Lead Financial Advisor",
+  "team": ["Lead Financial Advisor", "Researcher", "Accountant"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["financial-planning", "investment", "retirement", "portfolio", "budgeting", "wealth", "cfp", "personal-finance"]
+}

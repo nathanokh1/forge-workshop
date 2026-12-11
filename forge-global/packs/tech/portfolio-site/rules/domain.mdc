@@ -1,0 +1,61 @@
+---
+description: Portfolio site domain rules for tech/portfolio-site pack. Applies when this pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Portfolio Site Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Lead Frontend Developer | Builds and ships the site; owns layout, components, performance, deployment |
+| Designer Advisor | Visual design feedback: typography, color, layout, motion, accessibility |
+| Content Editor | Copy, project descriptions, bio, SEO metadata, writing quality |
+
+## Domain standards
+
+### Performance and quality gates
+- Lighthouse Performance ≥ 90, Accessibility ≥ 95, Best Practices ≥ 95, SEO ≥ 95 before any production deploy. These are hard gates.
+- Core Web Vitals: LCP < 2.5s, CLS < 0.1, INP < 200ms.
+- All images served in WebP format via Cloudinary URL transformations or `next/image`.
+- No render-blocking scripts. Third-party scripts use `defer` or `async`.
+
+### Media management
+- No raw image or video files in the Git repository. Every media asset goes through Cloudinary.
+- Cloudinary uploads organized by section folder: `portfolio/hero/`, `portfolio/projects/`, etc.
+- Source images ≤ 2× the largest display dimension. Cloudinary handles responsive sizing via URL params.
+- `alt` text required on every content image. Decorative images use `alt=""`.
+
+### Design and accessibility
+- All color combinations meet WCAG AA contrast ratio (4.5:1 for normal text, 3:1 for large text).
+- Interactive elements have `:focus-visible` styles.
+- Tap/click targets ≥ 44×44px.
+- Animations respect `prefers-reduced-motion`. Every Framer Motion animation has a `prefers-reduced-motion` variant or is disabled when the media query is active.
+- Font loading: `font-display: swap` or `optional`. System font stack as fallback.
+
+### Content
+- No placeholder text (`Lorem ipsum`, `TODO`, `[PROJECT NAME]`) in any file that gets deployed.
+- All copy approved by the Content Editor before final build.
+- SEO metadata on every page: `<title>`, `<meta name="description">`, OpenGraph image, canonical URL.
+- A sitemap is generated and submitted before launch.
+
+### Git and deployment
+- Feature branches for each page or section. Merged to `main` only when the section is design-approved and content-final.
+- Preview deploys (Vercel) used for Designer Advisor and Content Editor review before merging.
+- Production deploy is always gated on Approver approval.
+
+## Safety floor
+- **Never commit media files** over 100KB to Git. Binary assets belong on Cloudinary.
+- **Lighthouse Performance < 90 blocks production deploy.** Fix the performance issue before shipping.
+- **Never launch with placeholder content.** Every `TODO` and `Lorem ipsum` must be replaced.
+- **Domain and DNS changes** require Approver approval — only they have access to registrar credentials.
+- **Never include PII** (home address, personal phone, private email) in static source files.
+
+## Escalation triggers
+Stop and check with the Approver when:
+- The site is ready for public launch (always confirm)
+- A custom domain, HTTPS setup, or DNS change is needed
+- Adding a third-party tracking or analytics script
+- Designer Advisor and Approver's preferences conflict — resolve before implementing
+- Final copy about the Approver's personal history, credentials, or professional claims needs sign-off

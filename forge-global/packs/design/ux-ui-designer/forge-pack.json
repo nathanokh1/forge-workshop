@@ -1,0 +1,12 @@
+{
+  "name": "ux-ui-designer",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "User experience research, wireframing, prototyping, design systems, and accessibility-first UI design.",
+  "lead_agent": "Lead UX/UI Designer",
+  "team": ["Lead UX/UI Designer", "Researcher", "Frontend Dev Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["playwright", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["design", "ux", "ui", "accessibility", "prototyping", "design-systems", "wcag"]
+}

@@ -1,0 +1,43 @@
+---
+description: One Forge Console for every project, plus what starts with Windows. Use when talking about the dashboard, Hub, Flow, knowledge library, reports, hosting, or whether Forge is running.
+globs:
+alwaysApply: true
+---
+
+# Forge Console
+
+One console for every project on this computer. A project switcher, then the same rooms. Each Forge user runs their own Console; it only shows their own projects. The local Hub stays the live desk.
+
+## Two faces
+
+| Face | Where | PC off |
+|------|--------|--------|
+| Desk | This machine, port 8770 (`memory/ops`) | Down. That is fine. |
+| Console | `forgeConsole.url` in `~/.forge/config.json` (default http://127.0.0.1:8771) | Down when this computer is off, unless the Approver published it to their own host |
+
+The Desk reads live ops files. The Console reads published snapshots. It does not invent a second source of truth.
+
+## Rooms
+
+- **Overview** — milestones, what's in progress, what's next.
+- **Board** — this project's board: Linear when it is on, otherwise `memory/backlog.md`. Moving a card updates the issue. No second set of statuses. See `42-forge-linear.mdc`.
+- **Flows** — Mermaid diagrams from `docs/console/console.json`. How it works and which part talks to which.
+- **Project tabs** (features, glossary and the like) — from `docs/console/console.json`. Keep that file current when the project changes.
+- **Changes** — edits suggested from the Console, as cards labeled Change.
+
+## Hosting
+
+Runs on this computer by default (`forge-console`), with no login needed on localhost. It refuses to listen on any other address without `FORGE_CONSOLE_TOKEN`. Publishing it to the Approver's own static host is optional; see `docs/console-hosting.md`. Never suggest a paid always-on server for it.
+
+The Console is private. It shows project state. Any token that reads Linear stays in environment variables or the host's secrets, never in git.
+
+## Startup
+
+You do not ask the Approver to check whether Forge is running.
+
+- **Login:** agentmemory (port 8765), and the Console server if the Approver turned on autostart. Neither spends model tokens.
+- **Chat opens in a project that already has `memory/ops`:** run `forge-start` for that project. Hub and orchestrator for that folder only. The session hook opens the Console, not the local Hub.
+- **Brand-new folder:** one "start using Forge" (`forge-go`). Not every chat.
+- **Never:** start every project's orchestrator at boot. That spends tokens with nobody watching.
+
+The Console is the one place to see every project at a glance.

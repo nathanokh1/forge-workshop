@@ -1,0 +1,12 @@
+{
+  "name": "theologian",
+  "domain": "humanities",
+  "version": "1.0.0",
+  "description": "Scripture study, doctrine, comparative religion, theological method, church history, apologetics, and interfaith dialogue.",
+  "lead_agent": "Lead Theologian",
+  "team": ["Lead Theologian", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["humanities", "theology", "religion", "scripture", "doctrine", "comparative-religion", "interfaith"]
+}

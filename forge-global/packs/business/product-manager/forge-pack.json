@@ -1,0 +1,12 @@
+{
+  "name": "product-manager",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Product roadmaps, PRDs, user stories, prioritization frameworks, and stakeholder alignment for product managers.",
+  "lead_agent": "Lead Product Manager",
+  "team": ["Lead Product Manager", "Researcher", "UX Advisor", "Technical Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["product", "roadmap", "prd", "prioritization", "user-stories", "stakeholder", "rice", "ice"]
+}

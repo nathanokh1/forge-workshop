@@ -1,0 +1,17 @@
+{
+  "name": "data-engineer",
+  "domain": "tech",
+  "version": "1.0.0",
+  "description": "Data pipeline and engineering: ETL, dbt, Airflow, Spark, BigQuery, Snowflake, and data warehouse design.",
+  "lead_agent": "Lead Data Engineer",
+  "team": ["Lead Data Engineer", "Data Analyst", "Architect"],
+  "mcps_required": ["github", "brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": [
+    "error-recovery",
+    "observe-and-iterate",
+    "documentation-update",
+    "evals-and-quality"
+  ],
+  "tags": ["data", "etl", "dbt", "airflow", "spark", "bigquery", "snowflake", "pipelines", "warehouse"]
+}

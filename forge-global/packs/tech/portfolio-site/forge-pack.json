@@ -1,0 +1,16 @@
+{
+  "name": "portfolio-site",
+  "domain": "tech",
+  "version": "1.0.0",
+  "description": "Portfolio and personal site development: static-first, Cloudinary for media, performance-focused, no heavy backend.",
+  "lead_agent": "Lead Frontend Developer",
+  "team": ["Lead Frontend Developer", "Designer Advisor", "Content Editor"],
+  "mcps_required": ["github", "playwright"],
+  "mcps_optional": ["brave-search", "filesystem"],
+  "skills": [
+    "observe-and-iterate",
+    "documentation-update",
+    "excalidraw-export"
+  ],
+  "tags": ["portfolio", "frontend", "static", "cloudinary", "performance", "seo", "personal-site"]
+}

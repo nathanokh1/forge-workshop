@@ -1,0 +1,22 @@
+{
+  "name": "pack-name",
+  "domain": "domain-name",
+  "version": "1.0.0",
+  "description": "One-line description of what this pack does",
+  "lead_agent": "Lead Role Name",
+  "team": [
+    "Lead Role Name",
+    "Researcher",
+    "Supporting Role"
+  ],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "playwright", "filesystem"],
+  "skills": [
+    "skill-name-1",
+    "skill-name-2"
+  ],
+  "tags": ["tag1", "tag2"],
+  "author": "your-github-username",
+  "repo": "https://github.com/your-username/your-pack-repo",
+  "forge_min_version": "1.0.0"
+}

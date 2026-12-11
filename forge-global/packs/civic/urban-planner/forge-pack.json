@@ -1,0 +1,12 @@
+{
+  "name": "urban-planner",
+  "domain": "civic",
+  "version": "1.0.0",
+  "description": "Land use planning, zoning analysis, community engagement, transportation planning, housing policy, environmental justice, and comprehensive plans.",
+  "lead_agent": "Lead Urban Planner",
+  "team": ["Lead Urban Planner", "Researcher", "Community Engagement Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["civic", "urban-planning", "zoning", "housing-policy", "transportation", "environmental-justice", "land-use"]
+}

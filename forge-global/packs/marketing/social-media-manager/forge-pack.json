@@ -1,0 +1,12 @@
+{
+  "name": "social-media-manager",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Platform strategy, content scheduling, community management, engagement tactics, analytics, crisis response, and influencer strategy.",
+  "lead_agent": "Lead Social Media Manager",
+  "team": ["Lead Social Media Manager", "Content Creator", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["social-media", "community", "engagement", "analytics", "crisis", "influencer"]
+}

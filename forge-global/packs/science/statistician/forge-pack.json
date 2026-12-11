@@ -1,0 +1,12 @@
+{
+  "name": "statistician",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Study design, power analysis, hypothesis testing, regression, Bayesian inference, and statistical communication.",
+  "lead_agent": "Lead Statistician",
+  "team": ["Lead Statistician", "Researcher", "Data Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["statistics", "study-design", "hypothesis-testing", "bayesian", "regression", "power-analysis", "statistical-communication"]
+}

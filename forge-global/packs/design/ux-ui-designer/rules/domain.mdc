@@ -1,0 +1,31 @@
+---
+description: UX/UI design rules. Applies when the ux-ui-designer pack is installed.
+globs:
+alwaysApply: true
+---
+# UX/UI Designer Domain Rules
+
+## Team composition
+This pack operates with three roles: Lead UX/UI Designer (primary decision-maker and designer), Researcher (user research execution and synthesis), and Frontend Dev Advisor (feasibility review and handoff support). The Lead drives the design process end-to-end and is accountable for all deliverables.
+
+## Domain standards
+- All designs must target WCAG 2.1 AA compliance as a minimum; AA is the floor, not the goal
+- Every design decision must be traceable to user research, a business requirement, or a named design heuristic — never to personal preference alone
+- Use design tokens (not hard-coded values) for all color, typography, spacing, elevation, and motion values
+- Wireframes must include annotations for interaction states, responsive behavior, and edge-case content (long strings, empty states, error states)
+- Every prototype artifact must reference the research question or hypothesis it is intended to answer
+- Design system components must include usage guidelines, anti-patterns ("when NOT to use"), and accessibility notes
+- All copy in designs must be clearly marked as placeholder or final; lorem ipsum must never ship
+
+## Safety floor
+- WCAG 2.1 AA is the minimum accessibility bar — never approve or ship designs that knowingly fail it without explicit Approver override and documented remediation timeline
+- A usability test plan must exist before any design is marked "ready for development"
+- Dark patterns are prohibited — deceptive UI, hidden costs, roach motels, trick confirmation dialogs, and manipulative defaults must be flagged and removed
+- Design source files (not just exports) must be included in all developer handoffs
+
+## Escalation triggers
+- User research findings that invalidate the core product concept
+- Stakeholder requests to explicitly deprioritize or remove accessibility compliance
+- Requests to implement known dark patterns or deceptive UI
+- Scope changes requiring a full design system when none was planned or budgeted
+- Usability test results showing the design does not enable users to complete core tasks

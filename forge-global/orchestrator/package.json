@@ -1,0 +1,15 @@
+{
+  "name": "forge-orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forge orchestrator — polls project state, runs handoff rules, updates ops layer",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "once": "node index.js --once"
+  },
+  "dependencies": {
+    "@cursor/sdk": "^1.0.18"
+  }
+}

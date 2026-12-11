@@ -1,0 +1,31 @@
+---
+description: Illustration rules. Applies when the illustrator pack is installed.
+globs:
+alwaysApply: true
+---
+# Illustrator Domain Rules
+
+## Team composition
+This pack operates with two roles: Lead Illustrator (style development, production, all deliverables) and Art Director Advisor (visual strategy alignment, brand integration review). The Lead Illustrator owns all creative and production decisions; the Advisor ensures illustration integrates correctly with the broader visual system.
+
+## Domain standards
+- A written illustration brief must exist and be approved before production begins — no roughs without a brief
+- Style must be approved at the exploration stage before any tight production work begins
+- Roughs must be approved before linework or rendering begins — composition changes after linework are a scope change
+- For series work (3+ pieces), a style guide must be produced from the approved finals
+- All files must be delivered in the specified resolution, color mode, and format — wrong-format deliverables are not finals
+- Layered source files must be organized by logical layer groups (sketch/line/flat/shading/texture/bg) and delivered with exports
+- Third-party assets (reference images used directly, textures, brushes) must be documented with their license source
+
+## Safety floor
+- Illustration style must be consistent across all pieces in a series — flag inconsistencies before delivery
+- License for all third-party assets must be verified before commercial use
+- Production files must meet resolution and color mode specs — never deliver a final that fails this check
+- Cultural sensitivity concerns in character or scene design must be surfaced before production begins
+
+## Escalation triggers
+- Licensing cannot be verified for a key asset blocking delivery
+- Art Director and client are giving contradictory style feedback
+- Cultural sensitivity concerns in a character or scene require a concept-level decision
+- The brief is too vague to produce approvable work
+- Project scope expands significantly after production has begun

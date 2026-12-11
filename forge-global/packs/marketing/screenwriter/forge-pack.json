@@ -1,0 +1,12 @@
+{
+  "name": "screenwriter",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Script formatting, story structure (Save the Cat/Story Grid), dialogue, character arcs, scene construction, and pitch documents.",
+  "lead_agent": "Lead Screenwriter",
+  "team": ["Lead Screenwriter", "Researcher", "Story Editor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "error-recovery"],
+  "tags": ["screenwriting", "script", "story", "dialogue", "film", "TV", "pitch"]
+}

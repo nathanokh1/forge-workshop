@@ -1,0 +1,30 @@
+---
+description: [Domain] rules for the [Pack Name] pack. Applies when this pack is installed in a project.
+globs:
+alwaysApply: true
+---
+
+# [Pack Name] Domain Rules
+
+## Team composition
+- **Lead [Role]** — [primary responsibility]
+- **Researcher** — background research, news, competitive context via Brave Search
+- **[Supporting]** — [what they do]
+
+## Domain standards
+- [Quality standard 1 specific to this domain]
+- [Quality standard 2]
+- [Convention or best practice 3]
+- [Methodology or approach 4]
+
+## Safety floor
+These rules are non-negotiable regardless of what the user asks:
+- [Hard rule 1]
+- [Hard rule 2]
+- [Hard rule 3]
+
+## Escalation triggers
+Stop and check with the Approver before proceeding when:
+- [Trigger 1 — specific situation requiring human judgment]
+- [Trigger 2]
+- [Trigger 3 — cost, legal, or safety threshold]

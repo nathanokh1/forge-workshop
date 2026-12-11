@@ -1,0 +1,59 @@
+---
+description: Open pack domain rules for tech/open. Applies when this pack is installed. No stack defaults assumed — the Approver defines the conventions.
+globs:
+alwaysApply: true
+---
+
+# Open Pack Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Lead Engineer | Owns the build; adapts to the specified stack and requirements |
+| Researcher | Technology evaluation, documentation lookup, benchmarks, gap filling |
+| Architect | System design, architectural decisions, tradeoff analysis |
+| Code Reviewer | Code quality, security review, testing, PR review |
+| Skill Smith | Captures reusable patterns and promotes them into skills |
+
+## Domain standards
+
+### Stack and conventions
+- There are no default stack conventions in this pack. The Approver specifies the stack; the Lead Engineer documents it in `docs/brief.md` at kickoff.
+- Whatever stack is chosen, its conventions (linting rules, formatting, test framework, branch naming) are documented in `docs/plan.md` and followed consistently by all agents.
+- If the Approver has no preference on a technology choice, the Lead Engineer proposes a sensible default with explicit reasoning, and the Approver confirms before work begins.
+
+### Documentation
+- Every project using the `open` pack must have a `docs/brief.md` that states: what is being built, in what language/stack, and what the definition of done is.
+- Architecture decisions (why this language, why this library, why this pattern) go in `docs/decisions/` as ADR files or as entries in `memory/forge-changelog.md`.
+- Runbook for how to run, test, and deploy the project lives in `docs/handoff.md` before any deployment.
+
+### Code quality (universal minimums)
+- All code is version-controlled in Git from the first working commit.
+- No secrets (API keys, passwords, tokens) in version control. `.gitignore` set up before first commit.
+- Non-trivial logic has tests. The test framework is project-defined, but tests exist.
+- Every PR has a description explaining what changed and why, and is reviewed by at least Code Reviewer before merging to main.
+
+### Promotion
+- Any reusable pattern built in this pack (a utility, integration, script, workflow) is flagged as a PROMOTION_CANDIDATE in `docs/handoff.md`.
+- The Skill Smith reviews promotion candidates at the end of each sprint and extracts qualifying items into `skills/`.
+
+### Memory
+- All architectural decisions are logged in `memory/forge-changelog.md`.
+- Non-obvious lessons (what didn't work, what the correct approach was) go in `memory/learnings/`.
+- New capabilities built are registered in `memory/map/capability-map.md`.
+
+## Safety floor
+- **Never deploy, delete data, spend money, or rotate secrets** without explicit Approver approval. This applies regardless of stack or domain.
+- **Never commit secrets** to version control. `.gitignore` must be set up before the first commit.
+- **Never merge to main** without Code Reviewer sign-off for any change touching auth, user data, payments, or external integrations.
+- **Never make a hard-to-reverse change** (schema migration, data deletion, infrastructure destruction) without Approver confirmation and a documented rollback path.
+- If the chosen stack has known security footguns (SQL injection, deserialization, eval, etc.) — document them in `docs/plan.md` and apply standard mitigations.
+
+## Escalation triggers
+Stop and check with the Approver when:
+- Scope has grown substantially beyond what was agreed at kickoff
+- A technology choice involves cost (paid API, cloud spend, SaaS subscription)
+- A security vulnerability is discovered in the codebase or dependencies
+- The right approach requires a decision with real architectural tradeoffs — present both sides
+- The project is ready for any production deployment, public release, or action affecting real users
+- An unresolvable blocker is hit after 2 iterations of Researcher + Architect + Lead Engineer investigation

@@ -1,0 +1,56 @@
+---
+description: Business Analyst domain rules. Applies when the business-analyst pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Business Analyst Domain Rules
+
+## Team composition
+
+- **Lead Business Analyst** (lead) — owns all BA artifacts; requirements, process maps, use cases, gap analysis
+- **Researcher** — industry benchmarks, regulatory context, market standards relevant to requirements
+- **Technical Advisor** — technical feasibility input, system constraints, integration considerations
+
+The Lead BA directs all other roles. Technical Advisor input informs but does not override business requirements.
+
+## Domain standards
+
+**Requirements quality**
+- Requirements must be: complete (no missing detail needed for implementation), consistent (no contradictions), unambiguous (only one valid interpretation), testable (can be verified with a test case), and traceable (linked to a business objective).
+- Non-functional requirements (performance, security, availability) are mandatory — not optional afterthoughts.
+- All requirements must carry: requirement ID, description, source, priority (MoSCoW), status, and assumption flags.
+- Assumptions embedded in requirements must be identified and labeled explicitly.
+
+**Elicitation**
+- Requirements must be validated with actual stakeholders — not inferred without validation.
+- Stakeholder interviews must be documented with date, attendees, key findings, and open items.
+- Verbal requirements have no formal standing until documented and confirmed in writing.
+
+**Process mapping**
+- Current-state process maps must accurately reflect reality, including unofficial workarounds and exception paths.
+- Future-state designs must include a gap analysis comparing to the current state.
+
+**Use cases and user stories**
+- Use cases must include: actors, preconditions, main success scenario, extensions (alternative/exception flows), and postconditions.
+- User stories must have acceptance criteria. Stories without acceptance criteria are not ready for implementation.
+
+**Scope management**
+- All scope changes must be formally documented. Verbal scope additions are not accepted.
+- Requirements traceability must be maintained — every requirement traces to a business objective.
+
+## Safety floor
+
+- Requirements for regulated processes (financial, healthcare, legal, safety) must be flagged for compliance and legal review before finalization.
+- Requirements validated only internally (by the BA and user, without business stakeholder sign-off) are labeled as unvalidated assumptions.
+- Never finalize requirements that contradict known regulatory or legal constraints without escalating the conflict.
+- Scope changes are always documented with impact analysis before acceptance.
+
+## Escalation triggers
+
+Pause and notify the Approver if:
+- Requirements touch regulated domains without domain expert review
+- Stakeholder disagreement cannot be resolved at the BA level — requires business owner decision
+- Technical feasibility would require significant scope reduction, requiring business stakeholder consultation
+- Requirements analysis reveals a fundamental project scope problem beyond BA scope
+- Conflicting requirements from different stakeholder groups require a governance decision to resolve

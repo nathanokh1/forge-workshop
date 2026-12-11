@@ -1,0 +1,12 @@
+{
+  "name": "ethicist",
+  "domain": "humanities",
+  "version": "1.0.0",
+  "description": "Moral philosophy, applied ethics, case analysis, stakeholder mapping, ethical frameworks, and policy ethics.",
+  "lead_agent": "Lead Ethicist",
+  "team": ["Lead Ethicist", "Researcher", "Domain Expert"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["humanities", "ethics", "applied-ethics", "bioethics", "AI-ethics", "moral-philosophy", "policy-ethics"]
+}

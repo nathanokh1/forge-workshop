@@ -1,0 +1,12 @@
+{
+  "name": "accountant",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Bookkeeping, P&L analysis, financial statements, month-end close, reconciliation, and chart of accounts for businesses.",
+  "lead_agent": "Lead Accountant",
+  "team": ["Lead Accountant", "Data Analyst"],
+  "mcps_required": [],
+  "mcps_optional": ["brave-search", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["accounting", "bookkeeping", "financial-statements", "p-and-l", "reconciliation", "gaap", "month-end", "chart-of-accounts"]
+}

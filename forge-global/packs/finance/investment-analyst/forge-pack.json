@@ -1,0 +1,12 @@
+{
+  "name": "investment-analyst",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Equity research, DCF and comps valuation, due diligence support, sector analysis, and investment memos — educational research only, not buy/sell recommendations.",
+  "lead_agent": "Lead Investment Analyst",
+  "team": ["Lead Investment Analyst", "Researcher", "Risk Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem", "github"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["equity-research", "valuation", "dcf", "comps", "due-diligence", "sector-analysis", "investment-memo", "financial-analysis"]
+}

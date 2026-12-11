@@ -1,0 +1,27 @@
+{
+  "_meta": {
+    "note": "Promotion candidates — reusable logic an agent built inline that should become a skill. Agents append here; Skill Smith works the queue (rule R7). Set status to 'promoted' or 'rejected' when handled.",
+    "statuses": ["pending", "promoted", "rejected"]
+  },
+  "candidates": [
+    {
+      "id": "charter-enforcement",
+      "title": "Charter presence + injection-refusal gate before autonomous spawn",
+      "source": "forge-global/orchestrator/lib/safety.js",
+      "why": "Any Forge-like runtime that spawns unattended agents needs this exact gate. Reusable beyond this repo.",
+      "status": "pending",
+      "flagged_at": "2026-09-13",
+      "flagged_by": "builder"
+    },
+    {
+      "id": "artifact-verification",
+      "title": "Verify the artifact on disk instead of trusting run status",
+      "source": "forge-global/orchestrator/lib/observe.js",
+      "why": "Stops agents reporting work they did not do. Applies to any agent pipeline with file handoffs.",
+      "status": "pending",
+      "flagged_at": "2026-09-13",
+      "flagged_by": "builder"
+    }
+  ],
+  "updated_at": "2026-09-13T00:00:00Z"
+}

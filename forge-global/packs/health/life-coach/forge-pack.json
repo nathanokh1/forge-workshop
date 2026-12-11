@@ -1,0 +1,12 @@
+{
+  "name": "life-coach",
+  "domain": "health",
+  "version": "1.0.0",
+  "description": "Goal setting, habit formation, limiting beliefs, accountability systems, values clarification, decision frameworks, and life design.",
+  "lead_agent": "Lead Life Coach",
+  "team": ["Lead Life Coach", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["health", "life-coaching", "goal-setting", "habits", "values", "personal-development"]
+}

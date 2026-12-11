@@ -1,0 +1,12 @@
+{
+  "name": "artist",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "Concept development, artistic direction, composition, visual storytelling, critique, and artist statement writing.",
+  "lead_agent": "Lead Artist",
+  "team": ["Lead Artist", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["art", "concept", "visual-storytelling", "composition", "critique", "artistic-direction"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "scientist",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Scientific method, hypothesis formation, experimental design, literature review, data interpretation, and research communication.",
+  "lead_agent": "Lead Scientist",
+  "team": ["Lead Scientist", "Researcher", "Data Analyst", "Statistical Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["science", "research", "experimental-design", "peer-review", "hypothesis", "data-interpretation"]
+}

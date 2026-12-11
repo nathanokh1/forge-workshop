@@ -1,0 +1,12 @@
+{
+  "name": "event-planner",
+  "domain": "trades",
+  "version": "1.0.0",
+  "description": "Event concept design, logistics planning, vendor management, budget tracking, timeline management, contingency planning, and guest experience.",
+  "lead_agent": "Lead Event Planner",
+  "team": ["Lead Event Planner", "Budget Advisor", "Logistics Coordinator"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["trades", "event-planning", "logistics", "vendor-management", "budget", "guest-experience", "contingency"]
+}

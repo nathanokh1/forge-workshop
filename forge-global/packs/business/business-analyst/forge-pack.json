@@ -1,0 +1,12 @@
+{
+  "name": "business-analyst",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Requirements gathering, process mapping, data analysis, use case documentation, and gap analysis for business analysts.",
+  "lead_agent": "Lead Business Analyst",
+  "team": ["Lead Business Analyst", "Researcher", "Technical Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["business-analysis", "requirements", "process-mapping", "use-cases", "gap-analysis", "bpmn", "data-analysis"]
+}

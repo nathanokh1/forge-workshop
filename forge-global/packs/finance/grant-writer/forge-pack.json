@@ -1,0 +1,12 @@
+{
+  "name": "grant-writer",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Grant research, proposal writing, budget narratives, logic models, and grant reporting for nonprofits, researchers, and mission-driven organizations.",
+  "lead_agent": "Lead Grant Writer",
+  "team": ["Lead Grant Writer", "Researcher", "Financial Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["grants", "nonprofit", "proposal-writing", "budget-narrative", "logic-model", "funding", "foundation", "federal-grants"]
+}

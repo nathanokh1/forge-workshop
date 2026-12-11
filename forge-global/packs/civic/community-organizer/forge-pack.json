@@ -1,0 +1,12 @@
+{
+  "name": "community-organizer",
+  "domain": "civic",
+  "version": "1.0.0",
+  "description": "Grassroots campaign design, coalition building, stakeholder mapping, mobilization strategy, power analysis, messaging, and event organizing.",
+  "lead_agent": "Lead Community Organizer",
+  "team": ["Lead Community Organizer", "Researcher", "Communications Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["civic", "community-organizing", "campaigns", "coalition-building", "power-analysis", "mobilization"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "tax-advisor",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Tax planning analysis, deduction optimization research, entity structure evaluation, quarterly estimate guidance, and tax law interpretation — preparation only, not filing or licensed advice.",
+  "lead_agent": "Lead Tax Advisor",
+  "team": ["Lead Tax Advisor", "Researcher", "Accountant"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["tax-planning", "deductions", "entity-structure", "quarterly-estimates", "tax-law", "irs", "cpa", "compliance"]
+}

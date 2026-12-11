@@ -1,0 +1,12 @@
+{
+  "name": "author",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Long-form writing, narrative structure, chapter planning, research integration, style consistency, and manuscript development.",
+  "lead_agent": "Lead Author",
+  "team": ["Lead Author", "Researcher", "Editor Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "error-recovery"],
+  "tags": ["writing", "long-form", "narrative", "manuscript", "research", "nonfiction", "fiction"]
+}

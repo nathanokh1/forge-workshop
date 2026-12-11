@@ -1,0 +1,12 @@
+{
+  "name": "pharmacist",
+  "domain": "health",
+  "version": "1.0.0",
+  "description": "Drug information, drug interactions, dosing guidelines, medication side effects, OTC recommendations, and adherence strategies.",
+  "lead_agent": "Lead Pharmacist Advisor",
+  "team": ["Lead Pharmacist Advisor", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "error-recovery"],
+  "tags": ["health", "pharmacy", "medications", "drug-interactions", "OTC", "adherence"]
+}

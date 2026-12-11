@@ -1,0 +1,12 @@
+{
+  "name": "agricultural-advisor",
+  "domain": "trades",
+  "version": "1.0.0",
+  "description": "Crop planning, soil health, pest and disease management, irrigation, sustainable farming practices, market planning, and farm economics.",
+  "lead_agent": "Lead Agricultural Advisor",
+  "team": ["Lead Agricultural Advisor", "Researcher", "Environmental Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["trades", "agriculture", "farming", "soil-health", "pest-management", "sustainable-farming", "crop-planning"]
+}

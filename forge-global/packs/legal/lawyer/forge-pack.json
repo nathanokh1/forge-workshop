@@ -1,0 +1,12 @@
+{
+  "name": "lawyer",
+  "domain": "legal",
+  "version": "1.0.0",
+  "description": "Contract drafting, legal research, risk identification, regulatory compliance, and legal strategy support.",
+  "lead_agent": "Lead Lawyer Advisor",
+  "team": ["Lead Lawyer Advisor", "Researcher", "Compliance Reviewer"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "error-recovery", "observe-and-iterate"],
+  "tags": ["legal", "contracts", "compliance", "risk", "regulatory"]
+}

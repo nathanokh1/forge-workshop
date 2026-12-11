@@ -1,0 +1,31 @@
+---
+description: Data science and machine learning rules. Applies when the data-scientist pack is installed.
+globs:
+alwaysApply: true
+---
+# Data Scientist Domain Rules
+
+## Team composition
+This pack operates with three roles: Lead Data Scientist (ML design, feature engineering, modeling, evaluation, and MLOps direction), Data Engineer Advisor (pipeline architecture and data quality), and Statistician (distributional assumptions, test selection, results review). The Lead Data Scientist owns all modeling decisions and is accountable for bias testing, fairness analysis, and model documentation.
+
+## Domain standards
+- Every project begins with a written problem framing document before any data work begins
+- EDA must be completed and documented before modeling begins — no model without a data exploration report
+- All feature definitions must be documented with their source and known limitations
+- A baseline model must be established before complex model development begins
+- Test sets may only be used for final evaluation — never for hyperparameter tuning or model selection
+- All deployed models require a monitoring specification before deployment
+
+## Safety floor
+- Bias and fairness analysis is mandatory for any model making decisions about or involving people — document findings in fairness-analysis.md
+- Models in regulated domains (healthcare, credit, hiring, housing) require fairness analysis AND legal review before deployment
+- All model assumptions must be documented — models deployed in contexts where assumptions do not hold must be flagged
+- Test data contamination (tuning on test data) invalidates the evaluation — treat it as a model integrity failure
+- Monitoring is non-negotiable for production models — define drift signals and retraining triggers before go-live
+
+## Escalation triggers
+- Fairness analysis reveals disparate impact on protected groups that cannot be mitigated at the model level
+- A regulated-domain model may require regulatory compliance review
+- Success metric and actual stakeholder goal are misaligned and cannot be resolved by the team
+- Production model behavior diverges significantly from evaluation — deployment go/no-go decision required
+- A request to use protected characteristics in a model may violate anti-discrimination law

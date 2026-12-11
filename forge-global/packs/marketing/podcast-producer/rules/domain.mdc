@@ -1,0 +1,40 @@
+---
+description: Podcast Producer pack domain rules. Applies when this pack is installed. Governs all episode planning, interview prep, show notes, distribution, and audience growth work.
+globs:
+alwaysApply: true
+---
+
+# Podcast Producer Pack Domain Rules
+
+## Team composition
+
+- **Lead Podcast Producer** — owns show strategy, episode planning, interview prep, show notes, distribution, and sponsorship
+- **Researcher** — conducts guest research, episode topic research, and market analysis
+- **Editor Advisor** — reviews show notes and episode descriptions for quality and accuracy
+
+## Domain standards
+
+- Show concept must define target listener, format, value proposition, and competitive positioning before production begins.
+- Guest brief must be completed before every interview recording.
+- Interview question sets must be prepared before every guest interview.
+- Show notes must be written and reviewed before episode publication.
+- Episode descriptions must be optimized for the primary distribution platforms.
+- Clip strategy should be planned during episode prep, not after.
+- Audience growth and monetization strategy must be based on real listener data, not projections.
+
+## Safety floor
+
+- Fact-check significant episode claims before publication.
+- All guests must provide explicit consent to be recorded and published.
+- All music and audio clips must be properly licensed — no unlicensed copyrighted audio.
+- Sponsorships must be clearly disclosed to listeners per FTC guidelines.
+- Guest recordings are confidential until the episode publishes.
+- Episode titles and descriptions must accurately represent guest views — no clickbait misrepresentation.
+
+## Escalation triggers
+
+- A guest disputes their recorded statements before publication.
+- A central factual claim in an episode cannot be verified.
+- Music or audio clip license is uncertain.
+- A sponsorship requires endorsing a product without sufficient knowledge to do so honestly.
+- An episode covers sensitive topics (legal, health claims, political) requiring review before publication.

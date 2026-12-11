@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forge Surface — vision mock</title>
+  <style>
+    :root {
+      --bg: #12110f;
+      --panel: #1c1a17;
+      --panel-2: #26231e;
+      --line: #3a342c;
+      --text: #f4efe6;
+      --muted: #a39888;
+      --ember: #e8a05a;
+      --ember-deep: #c46b32;
+      --ok: #8fbf7a;
+      --warn: #e0b15a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0e0d0b; color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif; }
+    .window {
+      height: 100%; display: grid; grid-template-rows: 36px 1fr;
+      border: 1px solid #000; background: var(--bg);
+    }
+    .titlebar {
+      display: flex; align-items: center; gap: 10px; padding: 0 12px;
+      background: #1a1815; border-bottom: 1px solid var(--line); font-size: 12px;
+      color: var(--muted); user-select: none;
+    }
+    .titlebar strong { color: var(--text); font-weight: 600; }
+    .dots { display: flex; gap: 6px; margin-left: auto; }
+    .dots span { width: 12px; height: 12px; border-radius: 2px; background: #3a342c; }
+    .app { display: grid; grid-template-columns: 188px 1fr; min-height: 0; }
+    nav { border-right: 1px solid var(--line); padding: 16px 10px; background: #161411; }
+    nav button {
+      width: 100%; text-align: left; background: transparent; color: var(--muted);
+      border: 0; border-radius: 8px; padding: 10px 12px; cursor: pointer; font-size: 13px;
+    }
+    nav button.active { background: var(--panel-2); color: var(--text); }
+    nav .tag {
+      display: block; margin: 18px 12px 0; font-size: 11px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #6f675c;
+    }
+    main { min-height: 0; overflow: auto; padding: 22px 26px 40px; }
+    .banner {
+      display: flex; justify-content: space-between; gap: 16px; align-items: center;
+      background: #2a2118; border: 1px solid #5a4030; color: #f0d2b0;
+      border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 18px;
+    }
+    .banner button, .controls button {
+      background: var(--ember); color: #1a120c; border: 0; border-radius: 8px;
+      padding: 8px 12px; font-weight: 650; cursor: pointer;
+    }
+    h1 { font-size: 22px; font-weight: 600; margin: 0 0 6px; }
+    .lead { color: var(--muted); margin: 0 0 18px; max-width: 62ch; line-height: 1.5; }
+    .screen { display: none; }
+    .screen.on { display: block; }
+
+    .floor {
+      position: relative; height: 640px; border-radius: 16px;
+      background:
+        radial-gradient(circle at 50% 56%, #2a221c 0%, transparent 42%),
+        linear-gradient(#1a1815, #141210);
+      border: 1px solid var(--line); overflow: visible;
+    }
+    #web { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    #web line { stroke: #4a4036; stroke-width: 1.5; }
+    #web line.ring { stroke-dasharray: 4 6; }
+    #web line.hot { stroke: var(--ember); stroke-width: 2.5; stroke-dasharray: none; }
+    .station, .hub {
+      position: absolute; width: 108px; text-align: center; z-index: 1;
+      transform: translate(-50%, -50%);
+    }
+    .hub { width: 92px; z-index: 2; }
+    .room {
+      width: 84px; height: 78px; margin: 0 auto;
+      background: linear-gradient(180deg, #443c34 0%, #2c2823 72%, #1a1714 100%);
+      border: 1px solid #6a5e52; border-radius: 6px 6px 3px 3px;
+      box-shadow: 9px 10px 0 #0c0b09, inset 0 -18px 0 #161310;
+      display: flex; align-items: flex-end; justify-content: center;
+      position: relative;
+    }
+    .hub .room {
+      width: 76px; height: 76px; border-radius: 8px;
+      background: linear-gradient(160deg, #5a3d28, #2a2118);
+      border-color: var(--ember-deep);
+    }
+    .label { margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .hub .label { color: var(--ember); font-weight: 600; }
+    .sprite { width: 36px; height: 48px; position: relative; margin-bottom: 10px; }
+    .head, .body { position: absolute; left: 50%; transform: translateX(-50%); }
+    .head { width: 16px; height: 15px; border-radius: 6px 6px 5px 5px; top: 8px; background: #e6d3bc; }
+    .body { width: 22px; height: 20px; border-radius: 6px 6px 3px 3px; top: 24px; background: #6d7f91; }
+    .hat {
+      position: absolute; left: 50%; transform: translateX(-50%); top: 2px;
+      width: 20px; height: 7px; border-radius: 2px; background: var(--ember-deep);
+    }
+    .bubble {
+      display: none; position: absolute; left: 50%; bottom: calc(100% + 14px);
+      transform: translateX(-50%); width: max-content; max-width: 168px;
+      background: #f7f1e8; color: #1c1814; border-radius: 12px;
+      padding: 8px 10px; font-size: 12px; line-height: 1.35; text-align: left;
+      z-index: 40; box-shadow: 0 12px 28px rgba(0,0,0,.5);
+      pointer-events: none;
+    }
+    .bubble::after {
+      content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+      border: 8px solid transparent; border-top-color: #f7f1e8; border-bottom: 0;
+    }
+    .station.talk { z-index: 30; }
+    .station.talk .bubble { display: block; }
+    .station.talk .sprite { animation: bob 0.7s ease-in-out infinite; }
+    .station.talk .room { box-shadow: 9px 10px 0 #0c0b09, 0 0 0 2px var(--ember); }
+    @keyframes bob { 50% { transform: translateY(-4px); } }
+
+    .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .meter {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    }
+    .meter header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+    .bars { display: flex; gap: 4px; align-items: flex-end; height: 28px; }
+    .bars i { width: 8px; border-radius: 2px; background: #3a342c; display: block; }
+    .bars i.on { background: var(--ok); }
+    .bars i.mid { background: var(--warn); }
+    .meta { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+    .beats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .beat {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+      min-height: 160px;
+    }
+    .beat span { color: var(--ember); font-size: 12px; letter-spacing: 0.06em; }
+    .beat h2 { font-size: 16px; margin: 8px 0; }
+    .beat p { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0; }
+
+    .flow { display: flex; align-items: center; gap: 0; flex-wrap: wrap; margin-top: 8px; }
+    .node {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+      padding: 14px 16px; min-width: 120px;
+    }
+    .node.now { border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember); }
+    .node small { color: var(--muted); display: block; margin-top: 4px; }
+    .arrow { color: #6f675c; padding: 0 8px; }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      nav { display: flex; gap: 4px; overflow: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      nav button { width: auto; }
+      nav .tag { display: none; }
+      .beats, .meters { grid-template-columns: 1fr; }
+      .floor { height: 520px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar">
+      <strong>Forge</strong>
+      <span>Control Room · vision mock</span>
+      <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+    <div class="app">
+      <nav>
+        <button class="active" data-screen="floor">Floor</button>
+        <button data-screen="connections">Connections</button>
+        <button data-screen="how">How it works</button>
+        <button data-screen="flow">Flow</button>
+        <span class="tag">Windows desk</span>
+      </nav>
+      <main>
+        <div class="banner">
+          <span>Mock only. Sprites are staged, not reading live agent state yet.</span>
+          <button id="sim" type="button">Start a job</button>
+        </div>
+
+        <section class="screen on" id="floor">
+          <h1>Floor</h1>
+          <p class="lead">Each worker has a booth. The ring is the handoff path. The lines into the middle are the conductor. Chat sits on top of whoever is speaking.</p>
+          <div class="floor" id="floor-board">
+            <svg id="web" aria-hidden="true"></svg>
+            <div class="hub" id="hub">
+              <div class="room"></div>
+              <div class="label">Forge</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen" id="connections">
+          <h1>Connections</h1>
+          <p class="lead">Health is more than a green dot. Strength is how recently the check succeeded and how snappy it felt. Required links stay loud when they drop.</p>
+          <div class="meters" id="meters"></div>
+        </section>
+
+        <section class="screen" id="how">
+          <h1>How it works</h1>
+          <p class="lead">Forge is a small team with a shared notebook, plus a conductor that notices when the next person should start.</p>
+          <div class="beats">
+            <article class="beat"><span>01</span><h2>Playbook</h2><p>Roles and skills already know the stack. You don’t re-explain the project every chat.</p></article>
+            <article class="beat"><span>02</span><h2>Memory</h2><p>Decisions, backlog, and docs stay on disk. The next session reads those, not the whole chat.</p></article>
+            <article class="beat"><span>03</span><h2>Conductor</h2><p>The orchestrator watches files and queues the next role. Today it writes a prompt. Phase 2 starts the agent itself.</p></article>
+            <article class="beat"><span>04</span><h2>You</h2><p>You approve the forks that matter. Everything else should be visible here without opening Cursor.</p></article>
+          </div>
+        </section>
+
+        <section class="screen" id="flow">
+          <h1>Flow</h1>
+          <p class="lead">This is the pipeline the conductor already uses. The lit step is the one waiting — research, because a brief exists and research notes do not.</p>
+          <div class="flow" id="flow"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script>
+    const workers = [
+      { id: "ideation", name: "Ideation", color: "#c46b32", line: "Brief is in. Your turn." },
+      { id: "researcher", name: "Research", color: "#6d8fbf", line: "Looking for prior art before we design." },
+      { id: "architect", name: "Architect", color: "#8f7abf", line: "Got it. I’ll turn that into a plan." },
+      { id: "builder", name: "Builder", color: "#c49a4a", line: "Plan’s solid. Building the next slice." },
+      { id: "reviewer", name: "Review", color: "#bf7a6a", line: "Checking the diff before it lands." },
+      { id: "smith", name: "Smith", color: "#7aaf8a", line: "That pattern should become a skill." }
+    ];
+    const links = [
+      { name: "GitHub", required: true, bars: 5, note: "Configured · last check just now" },
+      { name: "Brave Search", required: true, bars: 4, note: "Configured · a little slow" },
+      { name: "agentmemory", required: true, bars: 5, note: "Up on :8765" },
+      { name: "Cursor API", required: false, bars: 3, note: "Key present · unused until Phase 2" },
+      { name: "Anthropic", required: false, bars: 4, note: "Computer-use only" },
+      { name: "Node.js", required: true, bars: 5, note: "Hub and orchestrator host" }
+    ];
+    const steps = [
+      ["Brief", "Written"],
+      ["Research", "Queued"],
+      ["Plan", "Waiting"],
+      ["Build", "Waiting"],
+      ["Review", "Waiting"]
+    ];
+
+    const board = document.getElementById("floor-board");
+    const svg = document.getElementById("web");
+    workers.forEach((w) => {
+      const el = document.createElement("div");
+      el.className = "station";
+      el.dataset.id = w.id;
+      el.innerHTML = `<div class="bubble"></div><div class="room"><div class="sprite"><div class="hat" style="background:${w.color}"></div><div class="head"></div><div class="body" style="background:${w.color}"></div></div></div><div class="label">${w.name}</div>`;
+      board.appendChild(el);
+    });
+
+    function layout() {
+      const rect = board.getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height * 0.56;
+      const r = Math.min(rect.width, rect.height) * 0.32;
+      workers.forEach((w, i) => {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / workers.length;
+        w.x = cx + Math.cos(angle) * r;
+        w.y = cy + Math.sin(angle) * r;
+        const el = board.querySelector(`[data-id="${w.id}"]`);
+        el.style.left = w.x + "px";
+        el.style.top = w.y + "px";
+      });
+      const hub = document.getElementById("hub");
+      hub.style.left = cx + "px";
+      hub.style.top = cy + "px";
+      svg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
+      svg.replaceChildren();
+      const talking = board.querySelector(".station.talk")?.dataset.id;
+      workers.forEach((w, i) => {
+        const next = workers[(i + 1) % workers.length];
+        addLine(cx, cy, w.x, w.y, talking === w.id ? "hot" : "");
+        addLine(w.x, w.y, next.x, next.y, talking === w.id || talking === next.id ? "hot ring" : "ring");
+      });
+    }
+
+    function addLine(x1, y1, x2, y2, cls) {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", x1);
+      line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2);
+      line.setAttribute("y2", y2);
+      if (cls) line.setAttribute("class", cls);
+      svg.appendChild(line);
+    }
+
+    layout();
+    window.addEventListener("resize", layout);
+
+    document.getElementById("meters").innerHTML = links.map((l) => {
+      const bars = Array.from({ length: 5 }, (_, i) => {
+        const on = i < l.bars;
+        const cls = !on ? "" : l.bars < 4 ? "mid" : "on";
+        return `<i class="${cls}" style="height:${10 + i * 4}px"></i>`;
+      }).join("");
+      return `<article class="meter"><header><strong>${l.name}</strong><span>${l.required ? "Required" : "Optional"}</span></header><div class="bars">${bars}</div><div class="meta">${l.note}</div></article>`;
+    }).join("");
+
+    document.getElementById("flow").innerHTML = steps.map(([name, state], i) => {
+      const node = `<div class="node${state === "Queued" ? " now" : ""}"><strong>${name}</strong><small>${state}</small></div>`;
+      return node + (i < steps.length - 1 ? `<div class="arrow">→</div>` : "");
+    }).join("");
+
+    document.querySelectorAll("nav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".screen").forEach((s) => s.classList.remove("on"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.screen).classList.add("on");
+      });
+    });
+
+    let timer = null;
+    let running = false;
+    document.getElementById("sim").addEventListener("click", () => {
+      running = !running;
+      document.getElementById("sim").textContent = running ? "Stop" : "Start a job";
+      document.querySelectorAll(".station").forEach((s) => s.classList.remove("talk"));
+      if (timer) clearInterval(timer);
+      if (!running) { layout(); return; }
+      const order = ["researcher", "architect", "builder", "reviewer"];
+      let i = 0;
+      const tick = () => {
+        document.querySelectorAll(".station").forEach((s) => s.classList.remove("talk"));
+        const id = order[i % order.length];
+        const station = board.querySelector(`[data-id="${id}"]`);
+        const worker = workers.find((w) => w.id === id);
+        station.classList.add("talk");
+        station.querySelector(".bubble").textContent = worker.line;
+        layout();
+        i += 1;
+      };
+      tick();
+      timer = setInterval(tick, 2200);
+    });
+  </script>
+</body>
+</html>

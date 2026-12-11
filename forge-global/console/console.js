@@ -1,0 +1,562 @@
+(() => {
+"use strict";
+if (window.ForgeConsole) return;
+
+const MERMAID_SRC = "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js";
+const MERMAID_SRI = "sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr";
+const STORE_KEY = "forgeConsole.project";
+const THEME_KEY = "forgeConsole.theme";
+
+const S = {
+  projects: [], projectId: "", board: null, loading: false, error: "", loadedAt: 0,
+  view: "overview", phase: "all", filters: {}, query: {}, dragging: false, flowsFor: "",
+  welcome: null, adding: "",
+};
+let mounted = false, pollTimer = null, clockTimer = null, toastTimer = null, sortables = [];
+
+const $ = (id) => document.getElementById("fc-" + id);
+const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const bold = (v) => esc(v).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const cls = (s) => String(s || "").replace(/[^A-Za-z0-9]+/g, "-");
+const safeColor = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : "");
+const safeUrl = (u) => (/^https:\/\//i.test(String(u || "")) ? u : "");
+const pad = (n) => String(n).padStart(2, "0");
+function ago(t) {
+  if (!t) return "";
+  const m = Math.round((Date.now() - (typeof t === "string" ? Date.parse(t) : t)) / 60000);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
+}
+
+function toast(msg) {
+  const t = $("toast"); if (!t) return;
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 3500);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Forge-Console": "1" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  if (res.status === 401) { location.reload(); throw new Error("Login required."); }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || "Request failed (" + res.status + ").");
+  return json;
+}
+
+/* ---------- data helpers ---------- */
+const B = () => S.board || { issues: [], statuses: [], milestones: [], labels: [], content: null };
+const C = () => B().content || {};
+const live = () => B().issues;
+const phaseOf = (i) => i.milestone || "";
+const isDone = (i) => i.statusType === "completed";
+const isReview = (name) => /review|test/i.test(name || "");
+const statusLabel = (name) => (C().statusLabels && C().statusLabels[name]) || name;
+function statusColor(st) {
+  if (!st) return "var(--st-backlog)";
+  if (st.type === "started" && isReview(st.name)) return "var(--st-review)";
+  return "var(--st-" + st.type + ")";
+}
+const statusByName = (name) => B().statuses.find((s) => s.name === name);
+const labelColor = (name) => { const l = B().labels.find((x) => x.name === name); return (l && safeColor(l.color)) || "var(--muted)"; };
+function phaseNames() {
+  if (B().milestones.length) return B().milestones.map((m) => m.name);
+  return [...new Set(live().map(phaseOf).filter(Boolean))].sort();
+}
+function currentPhase() {
+  const names = phaseNames();
+  for (const n of names) if (live().some((i) => phaseOf(i) === n && !isDone(i))) return n;
+  return names[names.length - 1] || "";
+}
+const short = (n) => (n || "").split(":")[0];
+const tabs = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && /^[a-z0-9-]+$/i.test(t.id || "") && !["overview", "board", "flows", "changes"].includes(t.id)) : []);
+const changes = () => live().filter((i) => i.labels.includes("Change"));
+const needsYou = () => live().filter((i) => !isDone(i) && (isReview(i.status) || i.labels.includes("Decision")));
+
+/* ---------- theme ---------- */
+function theme() { return ($("root") && $("root").dataset.theme) || "dark"; }
+function setTheme(t) {
+  $("root").dataset.theme = t;
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  paintThemeButton();
+  if (S.view === "flows") { S.flowsFor = ""; render(); }
+}
+function paintThemeButton() {
+  const b = $("theme"); if (!b) return;
+  const next = theme() === "dark" ? "light" : "dark";
+  b.textContent = next === "light" ? "Light" : "Dark";
+  b.setAttribute("aria-label", "Switch to " + next + " mode");
+}
+function paintTitle() {
+  const p = S.projects.find((x) => x.id === S.projectId);
+  const name = C().title || (p && p.name) || "Forge";
+  $("pname").textContent = name;
+  document.title = name + " · Forge Console";
+  const host = $("host");
+  if (host) host.textContent = "This computer";
+}
+function tick() {
+  const el = $("clock"); if (!el) return;
+  const d = new Date(); el.textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+
+/* ---------- routing ---------- */
+function views() { return ["overview", "board", "flows"].concat(tabs().map((t) => t.id), ["changes", "projects"]); }
+function renderNav() {
+  const items = [["overview", "Overview"], ["board", "Board"], ["flows", (C().flows && C().flows.label) || "Flows"]];
+  tabs().forEach((t) => items.push([t.id, t.label || t.id]));
+  items.push(["changes", "Changes"], ["projects", "Projects"]);
+  const n = changes().filter((i) => !isDone(i)).length;
+  $("nav").innerHTML = items.map(([k, l], idx) => '<a href="#' + esc(k) + '" class="' + (S.view === k ? "on" : "") + '"' + (S.view === k ? ' aria-current="page"' : "") + "><i>" + pad(idx + 1) + "</i>" + esc(l) +
+    (k === "changes" && n ? '<span class="fc-badge">' + n + "</span>" : "") + "</a>").join("");
+}
+function route() {
+  if (!mounted) return;
+  const h = (location.hash || "#overview").slice(1);
+  S.view = views().includes(h) ? h : S.projects.length || !S.welcome ? "overview" : "projects";
+  render();
+}
+
+/* ---------- loading ---------- */
+async function loadProjects() {
+  const { projects } = await api("/api/console/projects");
+  if (!mounted) return;
+  S.projects = projects;
+  if (!projects.length) { S.view = "projects"; loadWelcome(); return; }
+  const fromUrl = new URLSearchParams(location.search).get("p");
+  let saved = null; try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+  const pick = [fromUrl, saved].find((id) => projects.some((p) => p.id === id)) || (projects[0] && projects[0].id) || "";
+  $("project").innerHTML = projects.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>").join("");
+  if (pick) await selectProject(pick);
+}
+async function selectProject(id) {
+  S.projectId = id; S.phase = "all"; S.filters = {}; S.query = {}; S.flowsFor = ""; S.error = "";
+  $("project").value = id;
+  try { localStorage.setItem(STORE_KEY, id); } catch (e) {}
+  const url = new URL(location.href); url.searchParams.set("p", id); history.replaceState(history.state, "", url);
+  S.board = null; paintTitle(); render();
+  await loadBoard();
+}
+async function loadBoard(quiet) {
+  if (!S.projectId || S.loading) return;
+  S.loading = true; if (!quiet) renderSync();
+  try {
+    const board = await api("/api/console/board?project=" + encodeURIComponent(S.projectId));
+    if (!mounted || board.project.id !== S.projectId) return;
+    const contentChanged = JSON.stringify((S.board && S.board.content) || null) !== JSON.stringify(board.content || null);
+    S.board = board; S.error = ""; S.loadedAt = Date.now();
+    if (contentChanged) { S.flowsFor = ""; paintTitle(); }
+  } catch (e) { S.error = e.message; }
+  finally { S.loading = false; }
+  if (!mounted) return;
+  if (!views().includes(S.view)) S.view = "overview";
+  render();
+}
+
+/* ---------- render ---------- */
+function render() {
+  if (!mounted || S.dragging) return;
+  renderNav(); renderSync();
+  const main = $("main");
+  if (S.view === "projects") { renderWelcome(main); return; }
+  if (!S.board) { main.innerHTML = S.error ? '<div class="fc-banner bad">' + esc(S.error) + "</div>" : '<p class="fc-empty">Loading project…</p>'; return; }
+  const banner = S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "";
+  if (S.view === "overview") renderOverview(main, banner);
+  else if (S.view === "board") renderBoard(main, banner);
+  else if (S.view === "flows") renderFlows(main);
+  else if (S.view === "changes") renderChanges(main, banner);
+  else {
+    const t = tabs().find((x) => x.id === S.view);
+    if (t && t.kind === "catalog") renderCatalog(main, t);
+    else if (t && t.kind === "glossary") renderGlossary(main, t);
+    else main.innerHTML = '<p class="fc-empty">This tab has no layout yet.</p>';
+  }
+}
+function boardSource() {
+  const src = (S.board && S.board.boardSource) || "linear";
+  return src === "local" ? "local" : "linear";
+}
+function boardLabel() {
+  return boardSource() === "local" ? "Local board" : "Linear";
+}
+function isLocalBoard() {
+  return boardSource() === "local";
+}
+function renderSync() {
+  let c = "", msg;
+  const label = boardLabel();
+  if (S.error) { c = "bad"; msg = label + " " + (S.loadedAt ? "· last data " + ago(S.loadedAt) : "· offline"); }
+  else if (S.loadedAt) { c = "ok"; msg = label + " · " + ago(S.loadedAt); }
+  else msg = label + " · connecting";
+  $("sync").innerHTML = '<i class="fc-led ' + c + '"></i><span>' + esc(msg) + '</span><button class="fc-btn small ghost" data-act="refresh">Refresh</button>';
+}
+
+function pillHtml(i, extra) {
+  const lab = i.labels.find((l) => l !== "Change") || i.labels[0];
+  const st = statusByName(i.status);
+  return '<button class="fc-pill" style="border-left-color:' + statusColor(st) + '" data-act="issue" data-id="' + esc(i.uuid) + '">' +
+    '<span class="id">' + esc(i.id) + '</span><span class="t">' + esc(i.title) + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</span>" +
+    (lab ? '<span class="fc-lab" style="color:' + labelColor(lab) + '">' + esc(lab) + "</span>" : "") + "</button>";
+}
+const widget = (title, count, body) => '<div class="fc-widget"><div class="fc-wh"><h3>' + esc(title) + '</h3><span class="count">' + pad(count) + "</span></div>" + body + "</div>";
+
+function readinessTab() { return tabs().find((t) => t.kind === "catalog" && t.readiness && Array.isArray(t.statuses) && Array.isArray(t.items)); }
+
+function renderOverview(main, banner) {
+  const names = phaseNames(), now = currentPhase(), L = live();
+  const open = L.filter((i) => !isDone(i)), done = L.filter(isDone);
+  const bugs = open.filter((i) => i.labels.includes("Bug")), active = open.filter((i) => i.statusType === "started");
+  const pct = L.length ? Math.round((done.length / L.length) * 100) : 0;
+  const stat = (label, value, tone) => '<div class="fc-stat ' + (tone || "") + '"><span class="fc-label">' + esc(label) + "</span><b>" + esc(value) + "</b></div>";
+  const telemetry = '<div class="fc-telemetry">' +
+    stat("Current milestone", short(now) || "None") + stat("Open cards", pad(open.length)) + stat("In motion", pad(active.length)) +
+    stat("Needs you", pad(needsYou().length), needsYou().length ? "warn" : "") + stat("Open bugs", pad(bugs.length), bugs.length ? "bad" : "") + stat("Complete", pct + "%") + "</div>";
+
+  const progressTypes = B().statuses.filter((s) => s.type === "completed" || s.type === "started").reverse();
+  const phases = names.map((n) => {
+    const its = L.filter((i) => phaseOf(i) === n), tot = its.length || 1;
+    const segs = progressTypes.map((s) => { const c = its.filter((i) => i.status === s.name).length; return '<i style="width:' + (c / tot * 100) + "%;background:" + statusColor(s) + '"></i>'; }).join("");
+    const d = its.filter(isDone).length;
+    const parts = n.split(":"), head = parts.length > 1 ? parts[0] : "Milestone", title = parts.length > 1 ? parts.slice(1).join(":").trim() : n;
+    return '<div class="fc-phase ' + (n === now ? "now" : "") + '"><div class="pn">' + esc(head) + (n === now ? " · active" : "") + '</div><div class="pt">' + esc(title) + "</div>" +
+      '<div class="fc-bar" role="img" aria-label="' + d + " of " + its.length + ' done">' + segs + '</div><div class="pc">' + pad(d) + " / " + pad(its.length) + " done</div></div>";
+  }).join("");
+
+  const W = [
+    { t: "Needs you", items: needsYou(), extra: (i) => (isReview(i.status) ? "Review it" : "Your call"), none: "Nothing waiting on you." },
+    { t: "In progress", items: L.filter((i) => i.statusType === "started" && !isReview(i.status)), none: "Nothing in progress." },
+    { t: "Next up" + (now ? " · " + short(now) : ""), items: L.filter((i) => (!now || phaseOf(i) === now) && (i.statusType === "unstarted" || i.statusType === "backlog") && !i.labels.includes("Change")).sort((a, b) => (a.statusType === "unstarted" ? -1 : 1) - (b.statusType === "unstarted" ? -1 : 1)).slice(0, 8), none: "This milestone is clear." },
+    { t: "Bugs", items: bugs, none: "No open bugs." },
+    { t: "Recently done", items: done.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 6), none: "Nothing done yet." },
+  ];
+  let html = W.map((w) => widget(w.t, w.items.length, w.items.length ? w.items.map((i) => pillHtml(i, w.extra ? w.extra(i) : "")).join("") : '<div class="fc-empty">' + esc(w.none) + "</div>")).join("");
+
+  const rt = readinessTab();
+  if (rt) {
+    const items = rt.items, tot = items.length || 1, key = rt.statusKey || "s";
+    const bar = rt.statuses.map((s) => '<i style="width:' + (items.filter((t) => t[key] === s.k).length / tot * 100) + "%;background:" + (safeColor(s.color) || "var(--muted)") + '"></i>').join("");
+    const leg = rt.statuses.map((s) => '<span><b style="background:' + (safeColor(s.color) || "var(--muted)") + '"></b>' + esc(s.label) + " " + items.filter((t) => t[key] === s.k).length + "</span>").join("");
+    html += widget(rt.readiness, items.length, '<div class="fc-readiness" role="img" aria-label="Status breakdown">' + bar + '</div><div class="fc-leg">' + leg + "</div>" +
+      '<div class="fc-row" style="margin-top:14px"><a class="fc-btn small" href="#' + esc(rt.id) + '">Open ' + esc(rt.label) + '</a><a class="fc-btn small" href="#flows">Open ' + esc((C().flows && C().flows.label) || "Flows") + "</a></div>");
+  }
+  const waiting = changes().filter((i) => !isDone(i));
+  html += widget("Changes waiting", waiting.length, waiting.length ? waiting.slice(0, 5).map((i) => pillHtml(i)).join("") + '<a class="fc-btn small" href="#changes">Open Changes</a>' : '<div class="fc-empty">No changes waiting.</div>');
+
+  const note = !B().content && B().contentNote ? '<div class="fc-banner">' + esc(B().contentNote) + "</div>" : "";
+  main.innerHTML = banner + note + telemetry +
+    '<div class="fc-strip-head"><span class="fc-label">Milestones</span></div><div class="fc-phases">' + (phases || '<div class="fc-empty">This project has no milestones in Linear.</div>') + "</div>" +
+    '<div class="fc-widgets">' + html + "</div>";
+}
+
+function renderBoard(main, banner) {
+  const names = phaseNames();
+  const chips = ['<button class="fc-chip ' + (S.phase === "all" ? "on" : "") + '" data-act="phase" data-k="all">All milestones</button>'].concat(names.map((n) =>
+    '<button class="fc-chip ' + (S.phase === n ? "on" : "") + '" data-act="phase" data-k="' + esc(n) + '">' + esc(short(n)) + "</button>")).join("");
+  const its = live().filter((i) => S.phase === "all" || phaseOf(i) === S.phase);
+  const cols = B().statuses.map((s) => {
+    const list = its.filter((i) => i.status === s.name);
+    return '<div class="fc-col"><h3><i style="background:' + statusColor(s) + '"></i>' + esc(statusLabel(s.name)) + "<span>" + pad(list.length) + "</span></h3>" +
+      '<div class="fc-drop" data-status="' + esc(s.id) + '">' + list.map((i) => pillHtml(i, short(phaseOf(i)))).join("") + "</div>" +
+      (isLocalBoard() ? "" : '<button class="fc-add" data-act="new" data-status="' + esc(s.id) + '">+ New card</button>') + "</div>";
+  }).join("");
+  const hint = isLocalBoard()
+    ? "Read-only local board from memory/backlog.md. Link Linear to move cards."
+    : "Drag a card to another column to change its status in Linear. Click a card to see or edit it.";
+  main.innerHTML = banner + '<div class="fc-chips mb">' + chips + '</div><p class="fc-hint">' + esc(hint) + '</p><div class="fc-cols" id="fc-cols">' + cols + "</div>";
+  destroySortables();
+  if (isLocalBoard() || !window.Sortable) return;
+  document.querySelectorAll("#fc-cols .fc-drop").forEach((el) => {
+    sortables.push(window.Sortable.create(el, {
+      group: "board", animation: 150, delay: 180, delayOnTouchOnly: true,
+      onStart: () => { S.dragging = true; },
+      onEnd: (ev) => {
+        S.dragging = false;
+        const i = live().find((x) => x.uuid === ev.item.dataset.id), to = ev.to.dataset.status;
+        if (i && to && i.statusId !== to) moveIssue(i, to); else render();
+      },
+    }));
+  });
+}
+function destroySortables() { sortables.forEach((x) => { try { x.destroy(); } catch (e) {} }); sortables = []; }
+async function moveIssue(i, stateId) {
+  const st = B().statuses.find((s) => s.id === stateId); if (!st) return render();
+  const from = { status: i.status, statusId: i.statusId, statusType: i.statusType };
+  Object.assign(i, { status: st.name, statusId: st.id, statusType: st.type }); render();
+  try { await api("/api/console/issue", { id: i.uuid, stateId }); toast(i.id + " moved to " + statusLabel(st.name)); }
+  catch (e) { Object.assign(i, from); render(); toast("Didn't move: " + e.message); }
+}
+
+/* ---------- flows ---------- */
+let mermaidPromise = null;
+function loadMermaid() {
+  if (window.mermaid) return Promise.resolve(window.mermaid);
+  if (!mermaidPromise) mermaidPromise = new Promise((resolve, reject) => {
+    const s = document.createElement("script"); s.src = MERMAID_SRC; s.integrity = MERMAID_SRI; s.crossOrigin = "anonymous";
+    s.onload = () => resolve(window.mermaid); s.onerror = () => { mermaidPromise = null; reject(new Error("Diagrams did not load.")); };
+    document.head.appendChild(s);
+  });
+  return mermaidPromise;
+}
+function renderFlows(main) {
+  const f = C().flows;
+  if (!f || !Array.isArray(f.items) || !f.items.length) {
+    S.flowsFor = "";
+    main.innerHTML = '<div class="fc-panel"><div class="fc-wh"><h3>No flows yet</h3></div><p class="fc-hint">' +
+      esc(B().contentNote || "This project's docs/console/console.json has no flows.") +
+      "</p><p class=\"fc-hint\">Add a <code>flows</code> section to <code>docs/console/console.json</code> in this project's repo and it shows up here within two minutes.</p></div>";
+    return;
+  }
+  const items = f.items;
+  if (S.flowsFor === S.projectId + theme() && main.querySelector("#fc-flowlist")) return;
+  const links = (Array.isArray(f.links) ? f.links : []).filter((l) => safeUrl(l.url)).map((l) => '<a class="fc-btn" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label || "Open") + "</a>").join("");
+  main.innerHTML = (f.hint ? '<p class="fc-hint">' + esc(f.hint) + "</p>" : "") + (links ? '<div class="fc-row" style="margin-bottom:16px">' + links + "</div>" : "") +
+    '<div id="fc-flowlist">' + items.map((it, k) => '<article class="fc-flow"><div class="fh"><span class="num">' + pad(k + 1) + "</span><h3>" + esc(it.title) + "</h3>" +
+      '<button class="fc-linkbtn" data-act="suggest" data-target="Flow: ' + esc(it.title) + '">Suggest change</button></div>' + (it.text ? "<p>" + esc(it.text) + "</p>" : "") +
+      '<div class="fc-diagram" data-n="' + k + '"><div class="fallback">Drawing the diagram…</div></div></article>').join("") + "</div>";
+  S.flowsFor = S.projectId + theme();
+  const project = S.projectId;
+  loadMermaid().then(async (mermaid) => {
+    const css = getComputedStyle($("root")), v = (k) => css.getPropertyValue(k).trim();
+    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", fontFamily: css.getPropertyValue("--ui"),
+      flowchart: { curve: "basis", padding: 12, htmlLabels: true },
+      themeVariables: { background: v("--bg"), primaryColor: v("--panel2"), primaryTextColor: v("--text"), primaryBorderColor: v("--line2"),
+        lineColor: v("--muted"), secondaryColor: v("--panel2"), tertiaryColor: v("--panel"), fontSize: "14px", edgeLabelBackground: v("--bg") } });
+    const defs = typeof f.classDefs === "string" ? "\n" + f.classDefs.split(/\n/).map((l) => " " + l.trim()).join("\n") : "";
+    for (let k = 0; k < items.length; k++) {
+      if (!mounted || S.projectId !== project || S.view !== "flows") return;
+      const box = main.querySelector('.fc-diagram[data-n="' + k + '"]'); if (!box) return;
+      const src = String(items[k].mermaid || "");
+      try { const out = await mermaid.render("fc-mm-" + k + "-" + Date.now(), src.replace(/^(\s*(?:flowchart|graph) \w+)/, "$1" + defs)); box.innerHTML = out.svg; }
+      catch (e) { box.innerHTML = '<div class="fallback">' + esc(src) + "</div>"; }
+    }
+  }).catch((e) => main.querySelectorAll(".fc-diagram").forEach((box, k) => { box.innerHTML = '<div class="fallback">' + esc(e.message + "\n\n" + (items[k].mermaid || "")) + "</div>"; }));
+}
+
+/* ---------- catalog ---------- */
+function renderCatalog(main, t) {
+  const items = Array.isArray(t.items) ? t.items : [], statuses = Array.isArray(t.statuses) ? t.statuses : [];
+  const groups = Array.isArray(t.groups) ? t.groups : [], facet = t.facet || null;
+  const k = { title: t.titleKey || "name", alias: t.aliasKey || "", group: t.groupKey || "group", status: t.statusKey || "status", note: t.noteKey || "" };
+  const fs = S.filters[t.id] || (S.filters[t.id] = { facet: "all", status: "all" });
+  const q = (S.query[t.id] || "").toLowerCase();
+  const fields = Array.isArray(t.fields) ? t.fields : [], keys = Array.isArray(t.keys) ? t.keys : [];
+  const statusOf = (key) => statuses.find((s) => s.k === key);
+  const matches = (it) => {
+    if (facet && fs.facet !== "all" && !(it[facet.key] === fs.facet || (facet.both && it[facet.key] === facet.both))) return false;
+    if (fs.status !== "all" && it[k.status] !== fs.status) return false;
+    if (!q) return true;
+    const hay = Object.values(it).join(" ").toLowerCase();
+    return q.split(/\s+/).every((w) => hay.includes(w));
+  };
+  const shown = items.filter(matches);
+  const chip = (key, val, label, color) => '<button class="fc-chip ' + (fs[key] === val ? "on" : "") + '" data-act="filt" data-tab="' + esc(t.id) + '" data-key="' + key + '" data-k="' + esc(val) + '">' + (color ? '<i style="background:' + color + '"></i>' : "") + esc(label) + "</button>";
+  const facetChips = facet ? chip("facet", "all", facet.all || "All") + (facet.values || []).map((v) => chip("facet", v.k, v.label || v.k, safeColor(v.color))).join("") : "";
+  const statusChips = statuses.length ? chip("status", "all", "Any status") + statuses.map((s) => chip("status", s.k, s.label, safeColor(s.color))).join("") : "";
+  const summary = statuses.length ? '<div class="fc-summary"><div class="fc-stat" style="--c:var(--accent)"><span class="fc-label">Shown of ' + items.length + "</span><b>" + pad(shown.length) + "</b></div>" +
+    statuses.map((s) => '<div class="fc-stat" style="--c:' + (safeColor(s.color) || "var(--muted)") + '"><span class="fc-label">' + esc(s.label) + "</span><b>" + pad(shown.filter((it) => it[k.status] === s.k).length) + "</b></div>").join("") + "</div>" : "";
+  const card = (it) => {
+    const st = statusOf(it[k.status]);
+    const fv = facet && it[facet.key] ? (facet.values || []).find((v) => v.k === it[facet.key]) : null;
+    const keyRow = keys.filter((x) => it[x.key]).map((x) => "<span>" + esc(x.label) + " <kbd>" + esc(it[x.key]) + "</kbd></span>").join("");
+    const name = it[k.title] || "";
+    return '<article class="fc-card"><div class="ch"><h4>' + esc(name) + (k.alias && it[k.alias] ? "<small>" + esc(t.aliasLabel ? t.aliasLabel + ": " : "") + esc(it[k.alias]) + "</small>" : "") + "</h4>" +
+      '<div class="fc-tags">' + (facet && it[facet.key] ? '<span class="fc-tag" style="color:' + ((fv && safeColor(fv.color)) || "var(--text)") + '">' + esc(it[facet.key]) + "</span>" : "") +
+      (st ? '<span class="fc-tag st" style="color:' + (safeColor(st.color) || "var(--muted)") + '">' + esc(st.label) + "</span>" : "") + "</div></div>" +
+      (keyRow ? '<div class="fc-keys">' + keyRow + "</div>" : "") +
+      (fields.some((f) => it[f.key]) ? "<dl>" + fields.filter((f) => it[f.key]).map((f) => "<dt>" + esc(f.label) + "</dt><dd>" + esc(it[f.key]) + "</dd>").join("") + "</dl>" : "") +
+      (k.note && it[k.note] ? '<div class="fc-note">' + esc(it[k.note]) + "</div>" : "") +
+      '<div class="fc-foot"><button class="fc-linkbtn" data-act="suggest" data-target="' + esc((t.itemLabel || t.label) + ": " + name) + '">Suggest change</button></div></article>';
+  };
+  let jump = "", body = "";
+  const grouped = groups.length ? groups : [{ k: "__all", label: "" }];
+  grouped.forEach((g) => {
+    const list = g.k === "__all" ? shown : shown.filter((it) => it[k.group] === g.k);
+    if (!list.length) return;
+    if (g.k !== "__all") jump += '<a href="#' + esc(t.id) + '" data-act="jump" data-k="' + esc(cls(g.k)) + '">' + esc(g.label) + " · " + list.length + "</a>";
+    body += '<section class="fc-group" id="fc-g-' + esc(cls(g.k)) + '">' + (g.label ? '<h2 class="fc-sec">' + esc(g.label) + "</h2>" : "") + (g.hint ? '<p class="gi">' + esc(g.hint) + "</p>" : "") + '<div class="fc-cards">' + list.map(card).join("") + "</div></section>";
+  });
+  const keepFocus = document.activeElement && document.activeElement.id === "fc-q-" + t.id;
+  main.innerHTML = (t.hint ? '<p class="fc-hint">' + esc(t.hint) + "</p>" : "") +
+    '<div class="fc-tcontrols"><input type="search" id="fc-q-' + esc(t.id) + '" data-tab="' + esc(t.id) + '" placeholder="' + esc(t.search || "Search") + '" value="' + esc(S.query[t.id] || "") + '" aria-label="Search"><div class="fc-chips">' + facetChips + "</div></div>" +
+    (statusChips ? '<div class="fc-chips mb">' + statusChips + "</div>" : "") + summary +
+    (jump ? '<nav class="fc-jump" aria-label="Jump to group">' + jump + "</nav>" : "") + (body || '<p class="fc-empty">Nothing matches. Clear the search or pick another filter.</p>');
+  if (keepFocus) { const el = $("q-" + t.id); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+}
+
+/* ---------- glossary ---------- */
+function renderGlossary(main, t) {
+  const d = t.decisions, terms = Array.isArray(t.terms) ? t.terms : [], kinds = Array.isArray(t.kinds) ? t.kinds : [];
+  const kindColor = (kind) => { const m = kinds.find((x) => String(kind || "").indexOf(x.match) === 0); return (m && safeColor(m.color)) || "var(--muted)"; };
+  main.innerHTML = (t.hint ? '<p class="fc-hint">' + esc(t.hint) + "</p>" : "") +
+    (d && Array.isArray(d.items) && d.items.length ? '<div class="fc-decisions"><h3>' + esc(d.title || "Decisions") + "</h3><ul>" + d.items.map((x) => "<li>" + bold(x) + "</li>").join("") + "</ul></div>" : "") +
+    '<div class="fc-gl">' + terms.map((x) => '<div class="fc-term"><h4>' + esc(x.name) + '</h4><div class="use" style="color:' + kindColor(x.kind) + '">' + esc(x.kind) + "</div><p>" + esc(x.text) + "</p>" +
+      '<div class="fc-foot"><button class="fc-linkbtn" data-act="suggest" data-target="Term: ' + esc(x.name) + '">Suggest change</button></div></div>').join("") + "</div>";
+}
+
+/* ---------- changes ---------- */
+function renderChanges(main, banner) {
+  const all = changes(), open = all.filter((i) => !isDone(i)), done = all.filter(isDone).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 20);
+  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Waiting for the agent</h3><span class="count">' + pad(open.length) + "</span></div>" +
+    '<p class="fc-hint">' + (isLocalBoard() ? "Local board mode: write notes in memory/backlog.md. Link Linear to send change cards." : "Each suggested change is a Linear card labeled Change in this project. The agent picks them up at the start of the next session.") + '</p>' +
+    (open.length ? open.map((i) => pillHtml(i, i.status)).join("") : '<div class="fc-empty">Nothing waiting. Use "Suggest change" on any flow, tool or term, or add a note below.</div>') +
+    '<label class="f fc-label" for="fc-noteText">Add a note for the agent</label><textarea id="fc-noteText" placeholder="e.g. Rename Draft to Sketch everywhere."></textarea>' +
+    '<div class="fc-row" style="margin-top:10px;justify-content:flex-end"><button class="fc-btn go" data-act="add-note">Send to Linear</button></div></div>' +
+    '<div class="fc-panel"><div class="fc-wh"><h3>Done</h3><span class="count">' + pad(done.length) + "</span></div>" + (done.length ? done.map((i) => pillHtml(i, "Done " + ago(i.updatedAt))).join("") : '<div class="fc-empty">Nothing done yet.</div>') + "</div>";
+}
+async function sendChange(target, summary) {
+  if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }
+  try { const r = await api("/api/console/change", { project: S.projectId, target, summary }); toast("Sent as " + (r.id || "a Linear card")); loadBoard(true); return true; }
+  catch (e) { toast("Not sent: " + e.message); return false; }
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html) { $("sheet").innerHTML = html; $("scrim").classList.add("on"); const f = $("sheet").querySelector("input,textarea,select"); if (f) f.focus(); }
+function closeSheet() { const s = $("scrim"); if (s) s.classList.remove("on"); }
+const opt = (value, label, cur) => '<option value="' + esc(value) + '"' + (value === cur ? " selected" : "") + ">" + esc(label) + "</option>";
+const field = (id, label) => '<label class="f fc-label" for="fc-' + id + '">' + esc(label) + "</label>";
+
+function issueSheet(i) {
+  openSheet("<h3>" + esc(i.title) + '</h3><div class="sub">' + esc(i.id) + " · " + esc(i.milestone || "No milestone") + (i.labels.length ? " · " + esc(i.labels.join(", ")) : "") + "</div>" +
+    field("sTitle", "Title") + '<input type="text" id="fc-sTitle" maxlength="250" value="' + esc(i.title) + '">' +
+    '<div class="fc-row"><div style="flex:1;min-width:160px">' + field("sStatus", "Status") + '<select id="fc-sStatus">' + B().statuses.map((s) => opt(s.id, statusLabel(s.name), i.statusId)).join("") + "</select></div>" +
+    '<div style="flex:1;min-width:160px">' + field("sMs", "Milestone") + '<select id="fc-sMs">' + opt("", "No milestone", i.milestoneId) + B().milestones.map((m) => opt(m.id, m.name, i.milestoneId)).join("") + "</select></div></div>" +
+    (i.description ? '<div class="desc">' + esc(i.description) + "</div>" : "") +
+    '<div class="actions">' + (safeUrl(i.url) ? '<a class="fc-btn" href="' + esc(i.url) + '" target="_blank" rel="noopener">Open in Linear</a>' : "") + '<span style="flex:1"></span>' +
+    '<button class="fc-btn" data-act="close">Cancel</button><button class="fc-btn go" data-act="save-issue" data-id="' + esc(i.uuid) + '">Save</button></div>');
+}
+async function saveIssueSheet(uuid) {
+  if (isLocalBoard()) { toast("Local board is read-only."); return closeSheet(); }
+  const i = live().find((x) => x.uuid === uuid); if (!i) return closeSheet();
+  const title = $("sTitle").value.trim(), stateId = $("sStatus").value, ms = $("sMs").value, input = { id: uuid };
+  if (title && title !== i.title) input.title = title;
+  if (stateId !== i.statusId) input.stateId = stateId;
+  if (ms !== (i.milestoneId || "")) input.milestoneId = ms || null;
+  closeSheet(); if (Object.keys(input).length === 1) return;
+  try { await api("/api/console/issue", input); toast("Saved " + i.id); loadBoard(true); } catch (e) { toast("Not saved: " + e.message); }
+}
+function newSheet(stateId) {
+  if (isLocalBoard()) { toast("Local board is read-only."); return; }
+  const cur = S.phase !== "all" ? S.phase : currentPhase(), curMs = (B().milestones.find((m) => m.name === cur) || {}).id || "";
+  const labels = B().labels.filter((l) => l.name !== "Change");
+  const p = S.projects.find((x) => x.id === S.projectId);
+  openSheet('<h3>New card</h3><div class="sub">Goes to the ' + esc(p ? p.name : "") + " project in Linear.</div>" +
+    field("nTitle", "Title") + '<input type="text" id="fc-nTitle" maxlength="250" placeholder="What needs doing">' +
+    '<div class="fc-row"><div style="flex:1;min-width:140px">' + field("nLabel", "Label") + '<select id="fc-nLabel">' + opt("", "None", "") + labels.map((l) => opt(l.id, l.name, (labels.find((x) => x.name === "Feature") || {}).id)).join("") + "</select></div>" +
+    '<div style="flex:1;min-width:140px">' + field("nStatus", "Status") + '<select id="fc-nStatus">' + B().statuses.map((s) => opt(s.id, statusLabel(s.name), stateId)).join("") + "</select></div></div>" +
+    field("nMs", "Milestone") + '<select id="fc-nMs">' + opt("", "No milestone", curMs) + B().milestones.map((m) => opt(m.id, m.name, curMs)).join("") + "</select>" +
+    field("nDesc", "Details") + '<textarea id="fc-nDesc" placeholder="What should happen, and how you will know it is done."></textarea>' +
+    '<div class="actions"><button class="fc-btn" data-act="close">Cancel</button><button class="fc-btn go" data-act="create">Create card</button></div>');
+}
+async function createCard() {
+  const title = $("nTitle").value.trim(); if (!title) return $("nTitle").focus();
+  const input = { project: S.projectId, title, stateId: $("nStatus").value };
+  if ($("nLabel").value) input.labelIds = [$("nLabel").value];
+  if ($("nMs").value) input.milestoneId = $("nMs").value;
+  const d = $("nDesc").value.trim(); if (d) input.description = d;
+  closeSheet();
+  try { const r = await api("/api/console/issue", input); toast("Created " + (r.id || "card")); loadBoard(true); } catch (e) { toast("Not created: " + e.message); }
+}
+function suggestSheet(target) {
+  openSheet('<h3>Suggest change</h3><div class="sub">' + esc(target) + "</div>" +
+    field("cText", "What should change?") + '<textarea id="fc-cText" placeholder="e.g. Rename it, move it to another slice, reword the When line."></textarea>' +
+    '<div class="actions"><button class="fc-btn" data-act="close">Cancel</button><button class="fc-btn go" data-act="save-suggest" data-target="' + esc(target) + '">Send to Linear</button></div>');
+}
+
+/* ---------- Projects / Welcome ---------- */
+async function loadWelcome() {
+  try { S.welcome = await api("/api/console/welcome"); } catch (e) { S.welcome = { error: e.message, folders: [] }; }
+  if (mounted && S.view === "projects") render();
+}
+function claudeCmd(p) {
+  return /\\/.test(p) ? 'cd "' + p + '"; claude' : "cd '" + p.replace(/'/g, "'\\''") + "' && claude";
+}
+function renderWelcome(main) {
+  if (!S.welcome) { main.innerHTML = '<p class="fc-empty">Looking in your projects folder…</p>'; loadWelcome(); return; }
+  const w = S.welcome;
+  const mine = S.projects.map((p) =>
+    '<article class="fc-card"><div class="ch"><h4>' + esc(p.name) + '</h4><span class="fc-tag st" style="color:var(--accent)">In Forge</span></div>' +
+    (p.path ? '<p class="fc-path">' + esc(p.path) + "</p>" : "") +
+    '<div class="fc-foot" style="gap:8px;flex-wrap:wrap">' +
+    '<button class="fc-btn small" data-act="pick" data-id="' + esc(p.id) + '">Open board</button>' +
+    (w.local && p.path ? '<button class="fc-btn small" data-act="open-cursor" data-id="' + esc(p.id) + '">Open in Cursor</button>' +
+      '<button class="fc-btn small" data-act="copy" data-text="' + esc(claudeCmd(p.path)) + '">Copy Claude Code command</button>' : "") +
+    "</div></article>").join("");
+  const add = (w.folders || []).map((f) =>
+    '<article class="fc-card"><div class="ch"><h4>' + esc(f.name) + "</h4>" + (f.git ? '<span class="fc-tag">git</span>' : "") + "</div>" +
+    '<p class="fc-path">' + esc(f.path) + "</p>" +
+    '<div class="fc-foot"><button class="fc-btn small go" data-act="add-project" data-path="' + esc(f.path) + '"' + (S.adding ? " disabled" : "") + ">" +
+    (S.adding === f.path ? "Adding…" : "Add to Forge") + "</button></div></article>").join("");
+  main.innerHTML =
+    '<div class="fc-panel fc-welcome"><h2>' + (S.projects.length ? "Your projects" : "Welcome to Forge") + "</h2>" +
+    "<p>" + (S.projects.length
+      ? "Open a project in Cursor or Claude Code, or add another folder from your projects folder."
+      : "Pick a folder below and press <b>Add to Forge</b>. Forge sets up its team, memory and rules there. Then open it in Cursor or Claude Code and start working.") + "</p>" +
+    (w.projectsPath ? '<p class="fc-path">Projects folder: ' + esc(w.projectsPath) + "</p>" : "") + "</div>" +
+    (w.error ? '<div class="fc-banner bad">' + esc(w.error) + "</div>" : "") +
+    (S.projects.length ? '<h3 class="fc-sec">In Forge</h3><div class="fc-cards">' + mine + "</div>" : "") +
+    '<h3 class="fc-sec">In your projects folder</h3>' +
+    (!w.local ? '<p class="fc-empty">Adding projects only works on the computer that runs Forge.</p>'
+      : !w.projectsPath ? '<p class="fc-empty">No projects folder set yet. Run <code>forge-first-run</code> to choose one.</p>'
+      : add ? '<div class="fc-cards">' + add + "</div>" : '<p class="fc-empty">Every folder there is already in Forge. Make a new folder in ' + esc(w.projectsPath) + " and it shows up here.</p>");
+}
+async function addProject(dir) {
+  S.adding = dir; render();
+  try {
+    const r = await api("/api/console/add", { path: dir });
+    toast("Added to Forge");
+    S.adding = ""; S.welcome = null;
+    const { projects } = await api("/api/console/projects");
+    S.projects = projects;
+    $("project").innerHTML = projects.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>").join("");
+    if (r.projectId) { location.hash = "#overview"; await selectProject(r.projectId); } else render();
+  } catch (e) { S.adding = ""; toast(e.message); render(); }
+}
+
+/* ---------- events (bound once, active only while mounted) ---------- */
+window.addEventListener("hashchange", route);
+document.addEventListener("click", async (e) => {
+  if (!mounted) return;
+  if (e.target === $("scrim")) return closeSheet();
+  const t = e.target.closest && e.target.closest("[data-act]"); if (!t || !$("root").contains(t)) return;
+  const a = t.dataset.act;
+  if (a === "issue") { const i = live().find((x) => x.uuid === t.dataset.id); if (i) issueSheet(i); }
+  else if (a === "save-issue") saveIssueSheet(t.dataset.id);
+  else if (a === "new") newSheet(t.dataset.status);
+  else if (a === "create") createCard();
+  else if (a === "phase") { S.phase = t.dataset.k; render(); }
+  else if (a === "filt") { const fs = S.filters[t.dataset.tab] || (S.filters[t.dataset.tab] = { facet: "all", status: "all" }); fs[t.dataset.key] = t.dataset.k; render(); }
+  else if (a === "jump") { e.preventDefault(); const g = $("g-" + t.dataset.k); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  else if (a === "suggest") suggestSheet(t.dataset.target);
+  else if (a === "save-suggest") { const v = $("cText").value.trim(); if (!v) return $("cText").focus(); t.disabled = true; if (await sendChange(t.dataset.target, v)) closeSheet(); else t.disabled = false; }
+  else if (a === "add-note") { const v = $("noteText").value.trim(); if (!v) return $("noteText").focus(); t.disabled = true; if (await sendChange("", v)) $("noteText").value = ""; t.disabled = false; }
+  else if (a === "close") closeSheet();
+  else if (a === "add-project") { if (!S.adding) addProject(t.dataset.path); }
+  else if (a === "pick") { location.hash = "#overview"; selectProject(t.dataset.id); }
+  else if (a === "open-cursor") { try { await api("/api/console/open", { projectId: t.dataset.id }); toast("Opening in Cursor"); } catch (err) { toast(err.message); } }
+  else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
+  else if (a === "refresh") { toast(isLocalBoard() ? "Refreshing local board" : "Refreshing from Linear"); loadBoard(); }
+  else if (a === "theme") setTheme(theme() === "dark" ? "light" : "dark");
+});
+document.addEventListener("keydown", (e) => { if (mounted && e.key === "Escape") closeSheet(); });
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (mounted && el && el.dataset && el.dataset.tab && el.type === "search") { S.query[el.dataset.tab] = el.value.trim(); render(); }
+});
+document.addEventListener("change", (e) => { if (mounted && e.target && e.target.id === "fc-project") selectProject(e.target.value); });
+
+function mount() {
+  if (mounted || !$("main")) return;
+  mounted = true;
+  S.board = null; S.loadedAt = 0; S.error = ""; S.flowsFor = "";
+  paintThemeButton(); tick();
+  clockTimer = setInterval(tick, 1000);
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === "visible" && !S.dragging && !$("scrim").classList.contains("on")) loadBoard(true);
+  }, 60000);
+  route();
+  loadProjects().catch((e) => { S.error = e.message; render(); });
+}
+function unmount() {
+  mounted = false;
+  clearInterval(clockTimer); clearInterval(pollTimer);
+  destroySortables();
+}
+window.ForgeConsole = { mount, unmount };
+})();

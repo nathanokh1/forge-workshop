@@ -1,0 +1,12 @@
+{
+  "name": "travel-planner",
+  "domain": "trades",
+  "version": "1.0.0",
+  "description": "Itinerary design, destination research, budget planning, logistics, accommodation strategy, local cultural guidance, and travel safety.",
+  "lead_agent": "Lead Travel Planner",
+  "team": ["Lead Travel Planner", "Researcher", "Budget Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["trades", "travel", "itinerary", "destination-research", "budget-travel", "cultural-guidance", "travel-safety"]
+}

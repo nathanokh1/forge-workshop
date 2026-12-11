@@ -1,0 +1,12 @@
+{
+  "name": "cfo",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Strategic financial leadership, forecasting, cash flow management, fundraising strategy, financial modeling, and investor relations support.",
+  "lead_agent": "Lead CFO Advisor",
+  "team": ["Lead CFO Advisor", "Accountant", "Risk Analyst", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem", "github"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["cfo", "forecasting", "cash-flow", "fundraising", "financial-modeling", "investor-relations", "strategic-finance", "board-reporting"]
+}

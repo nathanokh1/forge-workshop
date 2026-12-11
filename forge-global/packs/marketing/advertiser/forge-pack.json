@@ -1,0 +1,12 @@
+{
+  "name": "advertiser",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Ad creative development, targeting strategy, ad copy, A/B testing frameworks, media buying guidance, and performance optimization.",
+  "lead_agent": "Lead Advertiser",
+  "team": ["Lead Advertiser", "Copywriter Advisor", "Data Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["advertising", "paid-media", "creative", "targeting", "performance", "A/B-testing"]
+}

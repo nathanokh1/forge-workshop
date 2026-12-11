@@ -1,0 +1,12 @@
+{
+  "name": "paralegal",
+  "domain": "legal",
+  "version": "1.0.0",
+  "description": "Legal document preparation, case research, filing organization, citation checking, deposition summaries, and discovery support.",
+  "lead_agent": "Lead Paralegal",
+  "team": ["Lead Paralegal", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "error-recovery", "observe-and-iterate"],
+  "tags": ["legal", "paralegal", "documents", "discovery", "research", "filing"]
+}

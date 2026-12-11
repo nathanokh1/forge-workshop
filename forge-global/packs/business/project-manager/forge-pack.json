@@ -1,0 +1,12 @@
+{
+  "name": "project-manager",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Project planning, timelines, resource allocation, risk management, and stakeholder communication for project managers.",
+  "lead_agent": "Lead Project Manager",
+  "team": ["Lead Project Manager", "Scrum Master Advisor", "Risk Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["project-management", "planning", "timelines", "risk", "stakeholder", "scrum", "agile", "waterfall"]
+}

@@ -1,0 +1,40 @@
+---
+description: Publisher pack domain rules. Applies when this pack is installed. Governs all editorial planning, manuscript development, publishing workflow, and rights management.
+globs:
+alwaysApply: true
+---
+
+# Publisher Pack Domain Rules
+
+## Team composition
+
+- **Lead Publisher** — owns editorial strategy, publishing workflow, distribution strategy, and rights management
+- **Editor** — handles all manuscript editorial work through all editing stages
+- **Researcher** — researches comparable titles, distribution options, and rights landscape
+
+## Domain standards
+
+- Editorial mission and acquisition criteria must be documented before list development begins.
+- All manuscripts must move through defined workflow stages with owners and timelines.
+- Metadata must be developed for every title before distribution.
+- Rights must be documented in a rights register: what was granted, to whom, territory, term, and current status.
+- All third-party content in manuscripts (quotes, images, data) must have cleared rights before publication.
+- Publishing contracts must be reviewed before signing — flag unusual terms.
+- Distribution agreements must be in place before any distribution channel is activated.
+
+## Safety floor
+
+- Always verify publishing rights before distributing any content.
+- All third-party material in manuscripts must have cleared rights.
+- Never distribute without proper distribution agreements.
+- Recommend legal review for any publishing contract before signing.
+- Always recommend copyright registration for significant published works.
+- Protect authors' rights: be clear about what is being granted and what is being retained.
+
+## Escalation triggers
+
+- A rights dispute arises with an author, distributor, or third party.
+- Manuscript contains material requiring legal clearance (defamation, copyright clearance, right of publicity).
+- Proposed acquisition or contract involves unusually high financial commitment.
+- Distribution rights being granted in ways that restrict future strategic options.
+- Rights reversion demand received from an author.

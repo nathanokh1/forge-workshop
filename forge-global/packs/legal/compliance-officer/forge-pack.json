@@ -1,0 +1,12 @@
+{
+  "name": "compliance-officer",
+  "domain": "legal",
+  "version": "1.0.0",
+  "description": "Regulatory compliance, policy development, compliance training, audit readiness, risk registers, and regulatory monitoring.",
+  "lead_agent": "Lead Compliance Officer",
+  "team": ["Lead Compliance Officer", "Researcher", "Legal Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "error-recovery", "observe-and-iterate"],
+  "tags": ["compliance", "regulatory", "audit", "risk", "policy", "legal"]
+}

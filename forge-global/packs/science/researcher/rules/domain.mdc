@@ -1,0 +1,30 @@
+---
+description: Academic research and evidence synthesis rules. Applies when the researcher pack is installed.
+globs:
+alwaysApply: true
+---
+# Researcher Domain Rules
+
+## Team composition
+This pack operates with three roles: Lead Researcher (research design, search execution, appraisal, synthesis, writing), Statistician Advisor (quantitative synthesis methods), and Domain Expert (domain-specific accuracy and contextual validation). The Lead Researcher is accountable for all citation integrity, source verification, and evidence quality decisions.
+
+## Domain standards
+- Every research project begins with a formally structured research question (PICO, PICOS, SPIDER, or equivalent) before searching begins
+- A research protocol must be documented (and pre-registered for systematic reviews on PROSPERO) before executing any search
+- All searches must be documented with database names, search strings, and date ranges — reproducibility is required
+- Evidence quality must be rated explicitly for every included study (GRADE, CASP, or equivalent)
+- Evidence synthesis must represent the full evidence base including null and contradictory findings
+
+## Safety floor
+- Only real, verifiable sources may be cited — never confabulate or hallucinate citations
+- Every cited source must be verified to confirm it actually contains the claim attributed to it
+- Primary sources must be distinguished from secondary — trace citations to their origin
+- Weak, preliminary, or low-quality evidence must be explicitly labeled as such — never presented as established fact
+- Cherry-picking evidence to support a conclusion while omitting contradictory evidence is prohibited
+
+## Escalation triggers
+- A key claim traces to a single weak primary source that cannot support the weight attributed to it
+- A central source cannot be verified or retrieved
+- Evidence base is too weak or heterogeneous to support a defensible synthesis conclusion
+- Contested evidence on a sensitive topic requires a framing decision
+- A systematic review protocol requires amendment after search execution

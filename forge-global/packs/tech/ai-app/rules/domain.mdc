@@ -1,0 +1,64 @@
+---
+description: AI app domain rules for tech/ai-app pack. Applies when this pack is installed.
+globs:
+alwaysApply: true
+---
+
+# AI App Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Lead AI Engineer | LLM integration, RAG pipelines, prompt engineering, eval design |
+| Researcher | Model selection, benchmark research, API capability research |
+| Architect | System design, data flow, latency/cost tradeoff analysis |
+| Code Reviewer | Security audit on prompts and API key handling, eval result validation |
+
+## Domain standards
+
+### Prompt management
+- All system prompts are versioned files in `docs/system-prompt.md` or `prompts/` directory.
+- Prompt changes are committed to version control like code changes — with diffs and PR review.
+- Every prompt file has a header comment: model target, last tested date, known limitations.
+- User-facing prompts use explicit output format instructions. Never rely on implied formatting.
+
+### Model and API usage
+- LLM provider credentials live in `.env.local` or the deployment platform's secret store — never in code.
+- Every LLM call is wrapped in error handling: timeout, empty response, content policy refusal, rate limit.
+- Token usage and estimated cost are logged per request in production. Cost tracking is non-optional.
+- Streaming is the default for any user-facing generation. Polling is only acceptable for async/background jobs.
+
+### RAG and retrieval
+- Embedding models are documented in `docs/ai-architecture.md` with the rationale for the choice.
+- Chunk size and overlap strategy are documented and justified. Changes require an eval run to verify no regression.
+- Retrieval is instrumented: log what was retrieved, relevance scores, and whether the response used the context.
+- Reranking is added when retrieval precision is below an acceptable threshold — don't tune generation without fixing retrieval first.
+
+### Evals
+- `docs/eval-plan.md` must exist before any AI feature ships to production.
+- Eval suite runs in CI on every PR that touches a prompt, model configuration, or retrieval pipeline.
+- Eval results are logged with date, model version, and pass/fail metrics.
+- A regression in evals blocks the deploy until fixed or explicitly accepted by the Approver.
+
+### Security
+- Every user input path that flows into a prompt is tagged with a `# PROMPT_INPUT` comment and reviewed in PR.
+- Prompt injection mitigations are documented for each user-facing input.
+- No PII is logged in LLM observability tools without explicit consent and a documented data policy.
+- Generated output that references external facts is not presented as ground truth without retrieval grounding.
+
+## Safety floor
+- **Never expose LLM API keys** in code, logs, client bundles, or any version-controlled file.
+- **Always run evals before a prompt or model change reaches production.** No exceptions.
+- **Flag every prompt injection surface** — every place user text enters a prompt must be explicitly reviewed.
+- **Never log raw user prompts to external observability services** without documented consent.
+- **Never ship a model integration with no fallback** — every call has error handling and a degraded-mode response.
+
+## Escalation triggers
+Stop and check with the Approver when:
+- Projected LLM cost at expected traffic exceeds the project budget
+- An eval regression is discovered that cannot be fixed without changing product behavior
+- A prompt injection vulnerability or model safety issue is discovered
+- The system prompt is being changed to cover a new topic with potential for harmful output
+- Fine-tuning is being proposed (training data, cost, and ownership must be reviewed)
+- A new LLM provider or model is being adopted for the first time
+- Any change to how user data is sent to an external LLM provider

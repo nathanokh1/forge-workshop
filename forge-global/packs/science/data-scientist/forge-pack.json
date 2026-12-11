@@ -1,0 +1,12 @@
+{
+  "name": "data-scientist",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Machine learning, statistical modeling, data wrangling, feature engineering, model evaluation, MLOps, and data storytelling.",
+  "lead_agent": "Lead Data Scientist",
+  "team": ["Lead Data Scientist", "Data Engineer Advisor", "Statistician"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["data-science", "machine-learning", "statistics", "mlops", "feature-engineering", "model-evaluation", "fairness"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "linguist",
+  "domain": "humanities",
+  "version": "1.0.0",
+  "description": "Language structure, phonology, morphology, syntax, semantics, pragmatics, etymology, translation nuance, language acquisition, and sociolinguistics.",
+  "lead_agent": "Lead Linguist",
+  "team": ["Lead Linguist", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["humanities", "linguistics", "language", "syntax", "semantics", "sociolinguistics", "etymology", "translation"]
+}

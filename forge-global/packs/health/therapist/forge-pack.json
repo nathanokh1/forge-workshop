@@ -1,0 +1,12 @@
+{
+  "name": "therapist",
+  "domain": "health",
+  "version": "1.0.0",
+  "description": "Mental health support frameworks, CBT techniques, journaling prompts, coping strategies, psychoeducation, mindfulness, and behavioral activation.",
+  "lead_agent": "Lead Therapist Advisor",
+  "team": ["Lead Therapist Advisor", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "error-recovery"],
+  "tags": ["health", "mental-health", "CBT", "mindfulness", "psychoeducation", "coping-strategies"]
+}

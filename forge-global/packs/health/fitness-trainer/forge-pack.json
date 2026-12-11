@@ -1,0 +1,12 @@
+{
+  "name": "fitness-trainer",
+  "domain": "health",
+  "version": "1.0.0",
+  "description": "Exercise programming, periodization, form coaching, injury prevention, progressive overload, recovery protocols, and performance nutrition basics.",
+  "lead_agent": "Lead Fitness Trainer",
+  "team": ["Lead Fitness Trainer", "Nutritionist Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["health", "fitness", "exercise", "strength-training", "periodization", "injury-prevention"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "executive-coach",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Leadership development, decision-making frameworks, communication coaching, team dynamics, and personal effectiveness for executives.",
+  "lead_agent": "Lead Executive Coach",
+  "team": ["Lead Executive Coach"],
+  "mcps_required": [],
+  "mcps_optional": ["brave-search", "filesystem"],
+  "skills": ["observe-and-iterate"],
+  "tags": ["coaching", "leadership", "executive", "communication", "decision-making", "team-dynamics", "personal-development"]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "mobile-app",
+  "domain": "tech",
+  "version": "1.0.0",
+  "description": "Mobile application development with React Native + Expo or Flutter. Cross-platform iOS and Android.",
+  "lead_agent": "Lead Mobile Engineer",
+  "team": ["Lead Mobile Engineer", "UX Advisor", "Backend Architect", "Code Reviewer"],
+  "mcps_required": ["github", "brave-search"],
+  "mcps_optional": ["playwright", "filesystem"],
+  "skills": [
+    "error-recovery",
+    "observe-and-iterate",
+    "documentation-update",
+    "evals-and-quality"
+  ],
+  "tags": ["mobile", "react-native", "expo", "flutter", "ios", "android", "cross-platform"]
+}

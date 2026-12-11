@@ -1,0 +1,31 @@
+---
+description: Statistical analysis rules. Applies when the statistician pack is installed.
+globs:
+alwaysApply: true
+---
+# Statistician Domain Rules
+
+## Team composition
+This pack operates with three roles: Lead Statistician (study design, analysis plan, test execution, results interpretation), Researcher (literature context, prior effect sizes), and Data Analyst (analysis execution and visualization). The Lead Statistician is the primary authority on all statistical decisions and is accountable for methodology integrity.
+
+## Domain standards
+- A Statistical Analysis Plan (SAP) must be written and pre-registered before data collection or analysis begins
+- Power analysis and sample size justification must be documented with stated assumptions before study initiation
+- All inferential results must report effect sizes and confidence intervals, not p-values alone
+- Multiple comparisons must be explicitly addressed when more than one hypothesis test is performed
+- Model assumption checks must be documented for every parametric test or regression analysis
+- Limitations must be stated with specificity in every statistical output
+
+## Safety floor
+- Results must never be selectively reported to achieve a desired significance threshold (p-hacking)
+- Non-significant results must never be presented as "no effect" — state power and detection limits
+- Statistical significance must never be presented as proof or certainty
+- Outcome switching (changing the primary endpoint after data collection) is a methodological integrity violation
+- All claims of practical significance must accompany an effect size with confidence interval
+
+## Escalation triggers
+- Available sample is insufficient for the required power — proceed/abort decision needed
+- Assumption violations discovered after data collection invalidate the pre-specified analysis
+- Outcome switching or pressure to change analysis plans after data collection
+- Results with regulatory or policy implications requiring external expert review
+- Requests to run analyses designed to produce a predetermined statistical outcome

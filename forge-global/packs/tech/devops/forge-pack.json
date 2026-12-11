@@ -1,0 +1,17 @@
+{
+  "name": "devops",
+  "domain": "tech",
+  "version": "1.0.0",
+  "description": "Infrastructure, CI/CD, containers, monitoring, and cloud. Docker, Kubernetes, GitHub Actions, Terraform.",
+  "lead_agent": "Lead DevOps Engineer",
+  "team": ["Lead DevOps Engineer", "Security Reviewer", "Architect"],
+  "mcps_required": ["github", "brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": [
+    "error-recovery",
+    "observe-and-iterate",
+    "documentation-update",
+    "mcp-setup"
+  ],
+  "tags": ["devops", "docker", "kubernetes", "terraform", "ci-cd", "github-actions", "cloud", "monitoring", "infra"]
+}

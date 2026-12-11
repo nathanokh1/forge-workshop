@@ -1,0 +1,12 @@
+{
+  "name": "risk-analyst",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Risk identification, quantification, mitigation planning, scenario analysis, stress testing, and risk register management for organizations and portfolios.",
+  "lead_agent": "Lead Risk Analyst",
+  "team": ["Lead Risk Analyst", "Researcher", "Data Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem", "github"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["risk-management", "risk-register", "scenario-planning", "stress-testing", "mitigation", "enterprise-risk", "quantification", "uncertainty"]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "your-project",
+  "path": "",
+  "mode": "new",
+  "initialized_at": "",
+  "ops_port": 8766,
+  "hub_url": "http://127.0.0.1:8766/hub.html",
+  "linear": {
+    "projectId": null,
+    "projectUrl": null,
+    "milestones": {},
+    "lastOpenedAt": null
+  }
+}

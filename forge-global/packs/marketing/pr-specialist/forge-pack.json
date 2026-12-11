@@ -1,0 +1,12 @@
+{
+  "name": "pr-specialist",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Press releases, media pitching, spokesperson prep, crisis communications, media relations, and thought leadership.",
+  "lead_agent": "Lead PR Specialist",
+  "team": ["Lead PR Specialist", "Researcher", "Writer"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["PR", "media-relations", "press", "crisis", "thought-leadership", "spokesperson"]
+}

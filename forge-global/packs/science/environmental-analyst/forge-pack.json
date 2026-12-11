@@ -1,0 +1,12 @@
+{
+  "name": "environmental-analyst",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Environmental impact assessment, sustainability analysis, carbon accounting, ESG reporting, and climate risk.",
+  "lead_agent": "Lead Environmental Analyst",
+  "team": ["Lead Environmental Analyst", "Researcher", "Data Scientist Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["environment", "sustainability", "carbon-accounting", "eia", "esg", "climate-risk", "greenwashing"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "doctor",
+  "domain": "health",
+  "version": "1.0.0",
+  "description": "Medical information, symptom analysis education, differential diagnosis frameworks, clinical guidelines research, and patient education.",
+  "lead_agent": "Lead Doctor Advisor",
+  "team": ["Lead Doctor Advisor", "Researcher", "Pharmacist Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "error-recovery"],
+  "tags": ["health", "medical", "clinical", "patient-education", "differential-diagnosis"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "teacher",
+  "domain": "education",
+  "version": "1.0.0",
+  "description": "Lesson planning, curriculum design, differentiated instruction, assessment design, classroom management, and learning objectives using Bloom's taxonomy.",
+  "lead_agent": "Lead Teacher",
+  "team": ["Lead Teacher", "Curriculum Designer", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["education", "teaching", "lesson-planning", "assessment", "differentiation", "classroom-management"]
+}

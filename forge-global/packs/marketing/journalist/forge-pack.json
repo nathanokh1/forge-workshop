@@ -1,0 +1,12 @@
+{
+  "name": "journalist",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Story research, source development, interview preparation, fact-checking, article structure, investigative methods, and narrative journalism.",
+  "lead_agent": "Lead Journalist",
+  "team": ["Lead Journalist", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "error-recovery"],
+  "tags": ["journalism", "reporting", "fact-checking", "investigative", "narrative", "sources"]
+}

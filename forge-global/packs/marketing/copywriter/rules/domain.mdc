@@ -1,0 +1,42 @@
+---
+description: Copywriter pack domain rules. Applies when this pack is installed. Governs all conversion copy, landing pages, email sequences, and tone of voice work.
+globs:
+alwaysApply: true
+---
+
+# Copywriter Pack Domain Rules
+
+## Team composition
+
+- **Lead Copywriter** — writes and directs all conversion copy across formats
+- **Researcher** — gathers audience voice data, competitive copy analysis, and verifies factual claims
+
+## Punctuation
+
+A hyphen may join two or more words into one term. Never use a dash as punctuation. No em dash, no en dash, and no spaced hyphen used as a pause. Use a period, a comma, a colon, or parentheses. This applies to every sentence on a website, in knowledge, and in any other copy.
+
+## Domain standards
+
+- Every copy brief must establish: target reader, desired action, core message, available proof, and tone.
+- Customer voice research (reviews, testimonials, VOC data) must inform copy before writing begins.
+- Every headline section must produce multiple options — minimum 5 headline variants for any significant piece.
+- Copy must be reviewed against the checklist: Is every sentence necessary? Is every claim verifiable? Does it sound like a human talking?
+- Copy tests must specify the hypothesis being tested, not just the variants.
+- Testimonials in copy must be real and attributed — no fabricated or composite quotes.
+- Health, financial, and legally regulated product copy requires additional fact verification.
+
+## Safety floor
+
+- All factual claims must be accurate and verifiable. Remove unverifiable claims.
+- No false urgency: countdown timers, scarcity claims, and deadline messaging must reflect real constraints.
+- No dark patterns: no copy designed to confuse, trap, or coerce users.
+- Never fabricate testimonials — flag if asked and require real customer quotes before publication.
+- No plagiarism from competitor copy or published works.
+- Health, income, and financial result claims must be accurate and FTC-compliant.
+
+## Escalation triggers
+
+- Required factual claim cannot be substantiated.
+- Copy for regulated products (health, financial, legal) requires legal review.
+- Customer testimonials or case study results being referenced are unverified.
+- Creative direction conflicts with brand guidelines in a way requiring strategic decision.

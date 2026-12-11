@@ -1,0 +1,25 @@
+---
+description: How much testing an agent may run after a change. Use after any code or UI edit, and whenever someone says test, verify, browser check, or full suite.
+globs:
+alwaysApply: true
+---
+
+# Verification budget
+
+Pick the smallest tier that can catch the change. Do not run a larger one to be sure. This is tighter than the constitution's 5-loop and 10-loop ceilings. Those stay the hard stop for other work.
+
+## Tiers
+
+- **Touch** — the default after a normal change. The screen or function just edited. One path.
+- **Related** — only when that change shares state, a route, or a component with something else. Those neighbors. Still not the whole app.
+- **Full** — only when the Approver asks, a milestone test-plan issue says so, or it is the last check before a release. One pass. Failures become Linear bugs. They do not start another full run.
+
+## Stop
+
+On failure: fix and retry **twice**, then stop and report what is still wrong. Do not escalate to a bigger tier.
+
+Browser and computer-use are for bugs you have to see or click. A unit check or one request is enough when that answers it. Do not retest areas the change did not touch.
+
+Save a screenshot or a log only when a bug is reported. A passing step gets neither. When you file the Linear bug, attach the screenshot and the log that show the failure.
+
+Load the `verify-change` skill when you are about to test.

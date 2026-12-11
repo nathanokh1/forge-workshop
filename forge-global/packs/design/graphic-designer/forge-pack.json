@@ -1,0 +1,12 @@
+{
+  "name": "graphic-designer",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "Visual design, brand identity, typography, color theory, and print/digital asset creation.",
+  "lead_agent": "Lead Graphic Designer",
+  "team": ["Lead Graphic Designer", "Brand Strategist Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["design", "branding", "typography", "layout", "print", "digital", "identity"]
+}

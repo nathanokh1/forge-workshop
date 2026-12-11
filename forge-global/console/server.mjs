@@ -1,0 +1,486 @@
+/**
+ * Forge Console. Local by default.
+ * Listens on 127.0.0.1 only, unless FORGE_CONSOLE_HOST is set.
+ * A non-loopback host refuses to start unless FORGE_CONSOLE_TOKEN is set.
+ * LINEAR_API_KEY is read from the environment when a card is moved. It is never written to disk.
+ *
+ * Structure notes for later (out of scope now):
+ * - PWA: serve /manifest.webmanifest + icons beside these static files
+ * - Launcher / start-at-login: call this process, then open the install URL
+ */
+import http from "http";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { assertBindAllowed, isLoopbackHost } from "./lib/bind.mjs";
+import {
+  buildSnapshot,
+  defaultSnapshotPath,
+  findForgeConfig,
+  readJson,
+  writeSnapshot,
+} from "./lib/snapshot.mjs";
+import { checkCandidate, listCandidates, openInCursor, runForgeInit } from "./lib/projects.mjs";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.FORGE_CONSOLE_PORT || 8771);
+const HOST = process.env.FORGE_CONSOLE_HOST || "127.0.0.1";
+const TOKEN = process.env.FORGE_CONSOLE_TOKEN || "";
+const LOOPBACK = isLoopbackHost(HOST);
+const SNAPSHOT_FILE = process.env.FORGE_CONSOLE_SNAPSHOT || defaultSnapshotPath(ROOT);
+
+const bind = assertBindAllowed(HOST, TOKEN);
+if (!bind.ok) {
+  console.error(bind.message);
+  process.exit(1);
+}
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+function send(res, code, body, type = "application/json; charset=utf-8") {
+  const payload = Buffer.isBuffer(body) || typeof body === "string" ? body : JSON.stringify(body);
+  res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" });
+  res.end(payload);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > 8000) {
+        reject(new Error("too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
+      } catch {
+        reject(new Error("bad json"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function loadSnapshot() {
+  return readJson(SNAPSHOT_FILE, null);
+}
+
+function authorized(req) {
+  if (LOOPBACK) return true;
+  const header = req.headers.authorization || "";
+  const cookie = req.headers.cookie || "";
+  return header === `Bearer ${TOKEN}` || cookie.split(";").some((part) => part.trim() === `forge_console=${TOKEN}`);
+}
+
+/**
+ * Actions that change this computer (add Forge to a folder, open an editor) only run
+ * when the Console is on this computer, and only for requests from the Console page
+ * itself: right Host (stops DNS rebinding), same Origin, JSON body, and a custom
+ * header that a plain cross-site form can't send.
+ */
+function localAction(req) {
+  if (!LOOPBACK) return "Only available when the Console runs on this computer.";
+  const host = String(req.headers.host || "").toLowerCase();
+  const okHosts = [`127.0.0.1:${PORT}`, `localhost:${PORT}`, `[::1]:${PORT}`];
+  if (!okHosts.includes(host)) return "Unexpected host.";
+  const origin = req.headers.origin;
+  if (origin && !okHosts.some((h) => origin.toLowerCase() === `http://${h}`)) return "Unexpected origin.";
+  if (req.headers["x-forge-console"] !== "1") return "Missing Console header.";
+  if (!String(req.headers["content-type"] || "").startsWith("application/json")) return "Expected JSON.";
+  return "";
+}
+
+function projectList(snap) {
+  return (snap.projects || []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    url: p.url || "",
+    color: p.color || "",
+    path: LOOPBACK ? p.path || "" : "",
+  }));
+}
+
+function boardPayload(entry) {
+  if (!entry) return null;
+  return {
+    boardSource: entry.boardSource || "local",
+    project: entry.project || { id: entry.id, name: entry.name, url: entry.url || "", color: entry.color || "", description: "" },
+    statuses: entry.statuses || [],
+    labels: entry.labels || [],
+    milestones: entry.milestones || [],
+    issues: entry.issues || [],
+    canceled: entry.canceled ?? null,
+    linearAt: entry.linearAt || null,
+    content: entry.content,
+    contentNote: entry.contentNote || "",
+    repo: null,
+  };
+}
+
+async function ensureSnapshot() {
+  if (fs.existsSync(SNAPSHOT_FILE)) return loadSnapshot();
+  const { data: config } = findForgeConfig();
+  const snap = await buildSnapshot({ config });
+  writeSnapshot(snap, SNAPSHOT_FILE);
+  return snap;
+}
+
+async function moveIssue(payload) {
+  const key = process.env.LINEAR_API_KEY;
+  if (!key) {
+    return { code: 503, body: { error: "LINEAR_API_KEY is not set on this console. The card was not saved." } };
+  }
+  const snap = loadSnapshot();
+  if (!snap) return { code: 404, body: { error: "No snapshot." } };
+
+  let entry = null;
+  for (const project of snap.projects || []) {
+    const issue = (project.issues || []).find((item) => item.uuid === payload.id || item.uuid === payload.uuid);
+    if (issue) {
+      entry = project;
+      break;
+    }
+  }
+  if (entry?.boardSource === "local") {
+    return { code: 403, body: { error: "Local board is read-only." } };
+  }
+
+  const stateId = payload.stateId || payload.state;
+  if (!stateId || typeof stateId !== "string") {
+    return { code: 400, body: { error: "Missing status." } };
+  }
+  const uuid = payload.id || payload.uuid;
+  if (!/^[0-9a-f-]{36}$/i.test(uuid || "")) {
+    return { code: 400, body: { error: "Missing issue id." } };
+  }
+
+  const query = `mutation($id: String!, $input: IssueUpdateInput!) {
+    issueUpdate(id: $id, input: $input) { success }
+  }`;
+  const input = {};
+  if (/^[0-9a-f-]{36}$/i.test(stateId)) input.stateId = stateId;
+  if (payload.title) input.title = String(payload.title).slice(0, 250);
+  if (Object.prototype.hasOwnProperty.call(payload, "milestoneId")) {
+    input.projectMilestoneId = payload.milestoneId || null;
+  }
+  if (Array.isArray(payload.labelIds)) input.labelIds = payload.labelIds;
+
+  const res = await fetch("https://api.linear.app/graphql", {
+    method: "POST",
+    headers: { Authorization: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables: { id: uuid, input } }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json.errors || !json.data?.issueUpdate?.success) {
+    return { code: 502, body: { error: "Linear did not accept the move." } };
+  }
+
+  for (const project of snap.projects || []) {
+    const issue = (project.issues || []).find((item) => item.uuid === uuid);
+    if (!issue) continue;
+    const st = (project.statuses || []).find((s) => s.id === stateId || s.name === stateId);
+    if (st) {
+      issue.status = st.name;
+      issue.statusId = st.id;
+      issue.statusType = st.type;
+    }
+    if (payload.title) issue.title = String(payload.title).slice(0, 250);
+  }
+  writeSnapshot(snap, SNAPSHOT_FILE);
+  return { code: 200, body: { ok: true } };
+}
+
+function loginPage() {
+  return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Forge Console</title>
+<body style="font-family:sans-serif;background:#0a0a0c;color:#e8ecf4;display:grid;place-items:center;height:100vh">
+<form method="dialog" style="display:grid;gap:12px">
+<h1>Forge Console</h1>
+<input id="token" type="password" placeholder="Token" autocomplete="current-password">
+<button id="go" type="button">Open</button>
+<p id="err"></p>
+<script>
+document.getElementById("go").onclick = async () => {
+  const res = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: document.getElementById("token").value }) });
+  if (res.status === 204) location.reload();
+  else document.getElementById("err").textContent = "That token was refused.";
+};
+</script></form></body></html>`;
+}
+
+export function createConsoleServer() {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    if (!authorized(req) && url.pathname !== "/api/login") {
+      if (url.pathname === "/" || url.pathname.endsWith(".html")) {
+        send(res, 200, loginPage(), "text/html; charset=utf-8");
+        return;
+      }
+      send(res, 401, { error: "Login required." });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/login") {
+      try {
+        const body = await readBody(req);
+        if (!TOKEN || body.token !== TOKEN) {
+          send(res, 401, { error: "No." });
+          return;
+        }
+        res.writeHead(204, { "Set-Cookie": `forge_console=${TOKEN}; HttpOnly; SameSite=Strict; Path=/` });
+        res.end();
+      } catch {
+        send(res, 400, { error: "Bad request." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/snapshot") {
+      try {
+        const snap = (await ensureSnapshot()) || {};
+        send(res, 200, snap);
+      } catch {
+        send(res, 404, { error: "No snapshot. Run forge-console." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/snapshot/rebuild") {
+      try {
+        const { data: config } = findForgeConfig();
+        const snap = await buildSnapshot({ config });
+        writeSnapshot(snap, SNAPSHOT_FILE);
+        send(res, 200, { ok: true, projects: snap.projects.length, generatedAt: snap.generatedAt });
+      } catch (err) {
+        send(res, 500, { error: err.message || "Rebuild failed." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/console/welcome") {
+      const { data: config } = findForgeConfig();
+      const { root, folders } = LOOPBACK ? listCandidates(config) : { root: null, folders: [] };
+      send(res, 200, { local: LOOPBACK, projectsPath: root, folders });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/add") {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const body = await readBody(req);
+        const { data: config } = findForgeConfig();
+        const check = checkCandidate(body.path, config);
+        if (!check.ok) { send(res, 400, { error: check.error }); return; }
+        const result = await runForgeInit(check.dir);
+        if (!result.ok) { send(res, 500, { error: "forge-init did not finish.", output: result.output }); return; }
+        const snap = await buildSnapshot({ config });
+        writeSnapshot(snap, SNAPSHOT_FILE);
+        const added = (snap.projects || []).find((x) => x.path === check.dir);
+        send(res, 200, { ok: true, projectId: added ? added.id : "" });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Bad request." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/open") {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const body = await readBody(req);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((x) => x.id === body.projectId);
+        if (!entry || !entry.path) { send(res, 400, { error: "Unknown project." }); return; }
+        const ok = await openInCursor(entry.path);
+        send(res, ok ? 200 : 404, ok ? { ok: true } : { error: "Cursor isn't installed, or isn't on PATH." });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Bad request." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/console/projects") {
+      try {
+        const snap = await ensureSnapshot();
+        send(res, 200, { projects: projectList(snap) });
+      } catch (err) {
+        send(res, 502, { error: err.message || "Projects did not load." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/console/board") {
+      try {
+        const snap = await ensureSnapshot();
+        const id = url.searchParams.get("project") || "";
+        const entry = (snap.projects || []).find((p) => p.id === id);
+        if (!entry) {
+          send(res, 400, { error: "Pick a project." });
+          return;
+        }
+        send(res, 200, boardPayload(entry));
+      } catch (err) {
+        send(res, 502, { error: err.message || "Board did not load." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && (url.pathname === "/api/console/issue" || url.pathname === "/api/linear-status")) {
+      try {
+        const body = await readBody(req);
+        const result = await moveIssue(body);
+        send(res, result.code, result.body);
+      } catch (err) {
+        send(res, 400, { error: err.message || "Bad request." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/change") {
+      send(res, 503, { error: "Change cards need Linear. Local board is read-only." });
+      return;
+    }
+
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      send(res, 405, { error: "Method not allowed." });
+      return;
+    }
+
+    const rel = url.pathname === "/" ? "/index.html" : url.pathname;
+    const filePath = path.resolve(ROOT, "." + rel);
+    if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
+      send(res, 403, { error: "Forbidden." });
+      return;
+    }
+    // Do not serve generated caches as browsable extras beyond explicit API.
+    if (rel === "/linear-cache.json") {
+      send(res, 404, { error: "Not found." });
+      return;
+    }
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        send(res, 404, { error: "Not found." });
+        return;
+      }
+      send(res, 200, data, MIME[path.extname(filePath)] || "application/octet-stream");
+    });
+  });
+}
+
+function displayHost(host) {
+  return host === "::1" ? "[::1]" : host;
+}
+
+function consoleUrl(host, port) {
+  return `http://${displayHost(host)}:${port}/`;
+}
+
+/** Default loopback bind: IPv4 and IPv6 so localhost and 127.0.0.1 both work. */
+export function resolveListenHosts(host) {
+  const h = String(host || "127.0.0.1").trim().toLowerCase();
+  if (h === "127.0.0.1" || h === "localhost") return ["127.0.0.1", "::1"];
+  if (h === "::1") return ["::1", "127.0.0.1"];
+  return [host];
+}
+
+async function isForgeConsoleAlreadyRunning(host, port) {
+  const hosts = resolveListenHosts(host);
+  for (const h of hosts) {
+    try {
+      const res = await fetch(consoleUrl(h, port), {
+        signal: AbortSignal.timeout(2000),
+      });
+      const text = await res.text();
+      if (res.ok && /Forge Console/i.test(text)) return true;
+    } catch {
+      // try next host
+    }
+  }
+  return false;
+}
+
+function listenOnce(server, host, port) {
+  return new Promise((resolve, reject) => {
+    const onError = (err) => {
+      server.off("listening", onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      server.off("error", onError);
+      resolve();
+    };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(port, host);
+  });
+}
+
+const isMain =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  const hosts = resolveListenHosts(HOST);
+  let snapshotReady = false;
+  const ensureOnce = async () => {
+    if (snapshotReady) return;
+    snapshotReady = true;
+    try {
+      await ensureSnapshot();
+    } catch (err) {
+      console.error("Snapshot warning:", err.message || err);
+    }
+  };
+
+  let bound = 0;
+  for (const host of hosts) {
+    const server = createConsoleServer();
+    try {
+      await listenOnce(server, host, PORT);
+      bound += 1;
+      await ensureOnce();
+      console.log(`Forge Console ${consoleUrl(host, PORT)}`);
+    } catch (err) {
+      if (err?.code === "EADDRINUSE") {
+        if (await isForgeConsoleAlreadyRunning(HOST, PORT)) {
+          console.log(`Forge Console already running at ${consoleUrl("127.0.0.1", PORT)}`);
+          process.exit(0);
+        }
+        // If the other loopback family is free, keep going; only fail if nothing binds.
+        console.error(`Port ${PORT} is already in use on ${displayHost(host)}.`);
+        continue;
+      }
+      if (err?.code === "EAFNOSUPPORT" || err?.code === "EADDRNOTAVAIL") {
+        // IPv6 unavailable on this machine; IPv4 alone is fine.
+        continue;
+      }
+      console.error(err?.message || String(err));
+      process.exit(1);
+    }
+  }
+
+  if (bound === 0) {
+    if (await isForgeConsoleAlreadyRunning(HOST, PORT)) {
+      console.log(`Forge Console already running at ${consoleUrl("127.0.0.1", PORT)}`);
+      process.exit(0);
+    }
+    console.error(`Port ${PORT} is already in use.`);
+    process.exit(1);
+  }
+}

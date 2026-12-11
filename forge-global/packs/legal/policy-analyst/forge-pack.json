@@ -1,0 +1,12 @@
+{
+  "name": "policy-analyst",
+  "domain": "legal",
+  "version": "1.0.0",
+  "description": "Policy research, legislative analysis, regulatory comment drafting, stakeholder mapping, policy brief writing, and government relations.",
+  "lead_agent": "Lead Policy Analyst",
+  "team": ["Lead Policy Analyst", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "error-recovery", "observe-and-iterate"],
+  "tags": ["policy", "regulatory", "government", "legislative", "research", "public-affairs"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "consultant",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Management consulting, organizational diagnosis, executive recommendations, change management, and client presentation quality work.",
+  "lead_agent": "Lead Consultant",
+  "team": ["Lead Consultant", "Researcher", "Financial Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["consulting", "management", "diagnosis", "recommendations", "change-management", "executive", "presentations"]
+}

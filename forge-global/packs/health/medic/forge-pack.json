@@ -1,0 +1,12 @@
+{
+  "name": "medic",
+  "domain": "health",
+  "version": "1.0.0",
+  "description": "Emergency first aid, trauma response, triage protocols, wilderness medicine, CPR/AED guidance, and first responder education.",
+  "lead_agent": "Lead Medic Advisor",
+  "team": ["Lead Medic Advisor", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "error-recovery"],
+  "tags": ["health", "emergency", "first-aid", "trauma", "triage", "wilderness-medicine"]
+}

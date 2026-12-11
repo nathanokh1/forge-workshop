@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "title": "Project",
+  "flows": {
+    "label": "Flows",
+    "hint": "How work moves in this project. Edit docs/console/console.json to add diagrams.",
+    "classDefs": "classDef you stroke:#c49e44,stroke-width:2px\nclassDef file stroke-dasharray:4 3",
+    "items": [
+      {
+        "id": "start",
+        "title": "Starting here",
+        "text": "Replace this starter flow with how your project actually works.",
+        "mermaid": "flowchart LR\n  A[\"You\"]:::you --> B[\"Plan\"]\n  B --> C[\"Build\"]\n  C --> D[\"Review\"]"
+      }
+    ]
+  },
+  "tabs": [
+    {
+      "id": "features",
+      "label": "Features",
+      "itemLabel": "Feature",
+      "kind": "catalog",
+      "hint": "What this project can do. Add items under docs/console/console.json.",
+      "search": "Search features",
+      "readiness": "Feature readiness",
+      "statuses": [
+        { "k": "live", "label": "Live", "color": "#97c459" },
+        { "k": "off", "label": "Built, switched off", "color": "#c49e44" },
+        { "k": "planned", "label": "Planned", "color": "#85b7eb" }
+      ],
+      "groups": [
+        { "k": "core", "label": "Core", "hint": "The main product surface." }
+      ],
+      "titleKey": "n",
+      "groupKey": "g",
+      "statusKey": "s",
+      "fields": [
+        { "key": "d", "label": "Does" },
+        { "key": "h", "label": "Where" },
+        { "key": "u", "label": "When" }
+      ],
+      "items": [
+        {
+          "n": "Starter feature",
+          "g": "core",
+          "s": "planned",
+          "d": "Describe a real feature here.",
+          "h": "docs/console/console.json",
+          "u": "When you know what this project ships."
+        }
+      ]
+    },
+    {
+      "id": "glossary",
+      "label": "Glossary",
+      "kind": "glossary",
+      "hint": "Shared words for this project.",
+      "decisions": {
+        "title": "Decisions",
+        "items": [
+          "**Edit this list** in docs/console/console.json so the team shares one language."
+        ]
+      },
+      "kinds": [
+        { "match": "Concept", "color": "#c49e44" },
+        { "match": "File", "color": "#97c459" }
+      ],
+      "terms": [
+        {
+          "name": "Console",
+          "kind": "Concept",
+          "text": "Your local Forge Console: Overview, Board, Flows, Features, Glossary, and Changes for every project you registered."
+        },
+        {
+          "name": "console.json",
+          "kind": "File",
+          "text": "docs/console/console.json in this repo. Flows, catalogs, and glossary for the Console."
+        }
+      ]
+    }
+  ]
+}

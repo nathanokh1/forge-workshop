@@ -1,0 +1,12 @@
+{
+  "name": "interior-designer",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "Space planning, mood boards, material selection, furniture layout, lighting design, and code compliance.",
+  "lead_agent": "Lead Interior Designer",
+  "team": ["Lead Interior Designer", "Researcher", "Contractor Liaison"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["interior-design", "space-planning", "materials", "lighting", "ada-compliance", "mood-boards"]
+}

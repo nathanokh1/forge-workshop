@@ -1,0 +1,12 @@
+{
+  "name": "content-creator",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Content strategy, blog posts, social content, SEO optimization, content calendars, engagement strategy, and repurposing.",
+  "lead_agent": "Lead Content Creator",
+  "team": ["Lead Content Creator", "Researcher", "Editor Advisor", "SEO Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["content", "blog", "SEO", "social", "calendar", "strategy", "repurposing"]
+}

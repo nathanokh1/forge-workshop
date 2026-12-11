@@ -1,0 +1,65 @@
+---
+description: Web app domain rules for tech/web-app pack. Applies when this pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Web App Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Lead Full-Stack Engineer | Owns the build: features, routing, API routes, database schema |
+| Architect | System design, data models, infrastructure decisions — writes `docs/plan.md` |
+| Code Reviewer | PR review, security audit, performance, test coverage — sign-off required before merge |
+| Researcher | Library evaluation, API documentation, performance benchmarks |
+
+## Domain standards
+
+### Code quality
+- TypeScript strict mode enabled (`"strict": true` in `tsconfig.json`). No `any` without a comment justifying why.
+- All user-facing forms and API route inputs validated with Zod. Schemas live in `lib/validations/`.
+- Server Components by default. Add `"use client"` only when the component needs browser APIs, event handlers, or React hooks.
+- No inline styles. Tailwind utility classes only. Custom values go in `tailwind.config.ts` as design tokens.
+- API routes return consistent JSON shapes: `{ data: T }` for success, `{ error: string, code: string }` for failure.
+
+### Database
+- All schema changes go through Prisma migrations. No manual DDL on the database.
+- Migration files are committed alongside the schema change in the same PR.
+- Seed data lives in `prisma/seed.ts` and can be run with `npx prisma db seed`.
+- No raw `prisma.$queryRaw` without SQL injection review.
+
+### Testing
+- Unit tests for utility functions and business logic. Co-located with source files (`*.test.ts`).
+- Component tests with React Testing Library for non-trivial UI components.
+- At least one Playwright E2E test per major user flow before that flow is considered done.
+- Tests must pass in CI before any PR can merge.
+
+### Performance
+- Lighthouse Performance ≥ 85 in CI (goal ≥ 90).
+- Images use `next/image`. Explicit `width` and `height` required. No unoptimized `<img>` tags.
+- No synchronous data fetching in the render path. Use React Server Components or `Suspense`.
+- Bundle analysis (`next build --analyze`) reviewed for any PR that adds a new dependency.
+
+### Git and deployment
+- Branch names: `feat/`, `fix/`, `chore/`, `docs/` prefixes.
+- PR titles follow Conventional Commits format: `feat(auth): add OAuth login`.
+- Every PR requires at least one Code Reviewer approval before merge.
+- Merge to `main` triggers a Vercel preview deploy automatically.
+- Merge to `production` branch (or manual promote in Vercel) is a production deploy — requires Approver sign-off.
+
+## Safety floor
+- **Never deploy to production** without Approver approval.
+- **Never commit secrets** (`.env`, API keys, connection strings). `.gitignore` must include `.env*`.
+- **Never run database migrations against production** without Approver sign-off and a confirmed backup.
+- **Never merge auth, payment, or data-handling changes** without Code Reviewer sign-off.
+- **Never expose internal error details** to API consumers. Log server-side only.
+
+## Escalation triggers
+Stop and check with the Approver when:
+- Any production deployment is about to happen
+- A database migration will modify or drop existing columns/tables in production
+- A security issue is discovered in any code that is currently running in production
+- A third-party integration requires a paid plan or new billing arrangement
+- The tech stack is being changed (new framework, database engine, hosting provider)
+- Authentication or session management is being changed

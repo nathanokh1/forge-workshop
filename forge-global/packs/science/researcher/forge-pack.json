@@ -1,0 +1,12 @@
+{
+  "name": "researcher",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Academic literature synthesis, systematic review, research design, critical appraisal, and knowledge synthesis.",
+  "lead_agent": "Lead Researcher",
+  "team": ["Lead Researcher", "Statistician Advisor", "Domain Expert"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["research", "literature-review", "systematic-review", "critical-appraisal", "evidence-synthesis", "citation-management"]
+}

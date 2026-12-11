@@ -1,0 +1,12 @@
+{
+  "name": "historian",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Primary source analysis, historical context, archival research, historiography, and historical writing.",
+  "lead_agent": "Lead Historian",
+  "team": ["Lead Historian", "Researcher", "Archivist Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["history", "primary-sources", "archival-research", "historiography", "historical-writing", "oral-history"]
+}

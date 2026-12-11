@@ -1,0 +1,12 @@
+{
+  "name": "ip-specialist",
+  "domain": "legal",
+  "version": "1.0.0",
+  "description": "Patent research, trademark searches, IP strategy, licensing terms, infringement analysis, and IP portfolio management.",
+  "lead_agent": "Lead IP Specialist",
+  "team": ["Lead IP Specialist", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "error-recovery", "observe-and-iterate"],
+  "tags": ["ip", "patent", "trademark", "copyright", "licensing", "legal"]
+}

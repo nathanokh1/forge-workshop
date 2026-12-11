@@ -1,0 +1,12 @@
+{
+  "name": "technical-writer",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Technical documentation, API references, user guides, tutorials, release notes, knowledge bases, and style guides.",
+  "lead_agent": "Lead Technical Writer",
+  "team": ["Lead Technical Writer", "Researcher", "Code Reviewer Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "error-recovery"],
+  "tags": ["technical-writing", "documentation", "API", "user-guides", "tutorials", "knowledge-base"]
+}

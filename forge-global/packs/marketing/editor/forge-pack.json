@@ -1,0 +1,12 @@
+{
+  "name": "editor",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Developmental editing, line editing, copy editing, proofreading, structural feedback, style consistency, and fact-checking.",
+  "lead_agent": "Lead Editor",
+  "team": ["Lead Editor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "error-recovery"],
+  "tags": ["editing", "developmental", "copyediting", "proofreading", "style", "structure"]
+}

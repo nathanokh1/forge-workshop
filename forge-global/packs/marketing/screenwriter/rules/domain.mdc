@@ -1,0 +1,39 @@
+---
+description: Screenwriter pack domain rules. Applies when this pack is installed. Governs all script development, formatting, story structure, and pitch document work.
+globs:
+alwaysApply: true
+---
+
+# Screenwriter Pack Domain Rules
+
+## Team composition
+
+- **Lead Screenwriter** — owns all story development, script writing, formatting, and pitch documents
+- **Researcher** — conducts story research, technical accuracy verification, and comparable project analysis
+- **Story Editor** — provides structural and character feedback at beat sheet and draft stages
+
+## Domain standards
+
+- Logline must be developed before story structure work begins.
+- Genre must be identified before building beat sheet.
+- Beat sheet must be completed before scene-by-scene outline.
+- Scene-by-scene outline must be completed before page-one writing.
+- All scripts must use industry-standard formatting (WGA conventions).
+- Story Editor review should occur at beat sheet stage and after first draft, before major revision.
+- Research for period, technical, or factual scenes must be completed before those scenes are written.
+
+## Safety floor
+
+- Never plagiarize produced works — all scripts must be original.
+- Always use WGA-standard script formatting.
+- Clearly flag AI disclosure requirements at project start for any submission-bound work.
+- Flag defamation and right-of-publicity risks for based-on-true-story projects.
+- Flag copyright clearance requirements for adaptation projects.
+- Treat all scripts and story materials as confidential intellectual property.
+
+## Escalation triggers
+
+- Script based on real people in ways creating defamation or right-of-publicity exposure.
+- Script adapting copyrighted material without confirmed rights clearance.
+- AI disclosure requirements for submission venue are unclear.
+- Research reveals central premise is materially inaccurate.

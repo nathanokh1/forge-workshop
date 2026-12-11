@@ -1,0 +1,12 @@
+{
+  "name": "game-designer",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "Game mechanics, systems design, level design, narrative design, playtesting frameworks, and player psychology.",
+  "lead_agent": "Lead Game Designer",
+  "team": ["Lead Game Designer", "Narrative Designer", "Technical Designer"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem", "playwright"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["game-design", "mechanics", "systems", "level-design", "narrative", "playtesting", "economy"]
+}

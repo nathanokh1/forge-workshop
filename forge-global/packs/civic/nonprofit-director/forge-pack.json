@@ -1,0 +1,12 @@
+{
+  "name": "nonprofit-director",
+  "domain": "civic",
+  "version": "1.0.0",
+  "description": "Mission development, strategic planning, board governance, program design, impact measurement, fiscal oversight, and staff leadership for nonprofits.",
+  "lead_agent": "Lead Nonprofit Director",
+  "team": ["Lead Nonprofit Director", "Grant Writer Advisor", "Financial Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["civic", "nonprofit", "governance", "strategic-planning", "impact-measurement", "board", "fundraising"]
+}

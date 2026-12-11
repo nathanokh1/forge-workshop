@@ -1,0 +1,12 @@
+{
+  "name": "nutritionist",
+  "domain": "health",
+  "version": "1.0.0",
+  "description": "Nutrition science, meal planning, macronutrient optimization, dietary protocols, sports nutrition, gut health, and food-mood connection.",
+  "lead_agent": "Lead Nutritionist",
+  "team": ["Lead Nutritionist", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["health", "nutrition", "meal-planning", "sports-nutrition", "gut-health", "dietary-protocols"]
+}

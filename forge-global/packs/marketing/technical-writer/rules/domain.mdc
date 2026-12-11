@@ -1,0 +1,43 @@
+---
+description: Technical Writer pack domain rules. Applies when this pack is installed. Governs all technical documentation, API references, user guides, and knowledge base work.
+globs:
+alwaysApply: true
+---
+
+# Technical Writer Pack Domain Rules
+
+## Team composition
+
+- **Lead Technical Writer** — owns all documentation strategy, writing, and information architecture
+- **Researcher** — gathers technical specifications, API details, and reference materials
+- **Code Reviewer Advisor** — verifies technical accuracy of code examples and API references
+
+## Punctuation
+
+A hyphen may join two or more words into one term. Never use a dash as punctuation. No em dash, no en dash, and no spaced hyphen used as a pause. Use a period, a comma, a colon, or parentheses. This applies to every sentence in docs, knowledge bases, and any other writing.
+
+## Domain standards
+
+- Audience must be defined before writing begins — developer vs. end user vs. admin requires different approaches.
+- Technical facts must be gathered from source specifications and SMEs before writing.
+- Information architecture must be planned before content is written.
+- Code examples must be written and verified before surrounding prose is finalized.
+- All numbered procedures and code examples must be verified to work as documented.
+- Documentation must have an owner and a trigger for review when the underlying product changes.
+- Style guide must be applied consistently; style sheet maintained for product-specific terminology.
+
+## Safety floor
+
+- Never publish technical documentation without SME verification of accuracy.
+- Never publish unverified code examples — all code must be tested.
+- Keep documentation in sync with product — outdated docs must be flagged and updated.
+- Security-sensitive documentation (auth, secrets, access control) requires security review before publication.
+- Do not document undocumented or beta APIs as stable without prominent disclosure.
+- Use inclusive language throughout all technical documentation.
+
+## Escalation triggers
+
+- Security-sensitive documentation will be published without security review.
+- Documentation describes behavior that conflicts with what the product actually does.
+- Documentation decision requires product team input.
+- Documentation audit reveals significant volume of inaccurate content requiring a remediation project.

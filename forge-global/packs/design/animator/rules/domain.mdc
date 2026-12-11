@@ -1,0 +1,30 @@
+---
+description: Animation and motion design rules. Applies when the animator pack is installed.
+globs:
+alwaysApply: true
+---
+# Animator Domain Rules
+
+## Team composition
+This pack operates with three roles: Lead Animator (animation direction, production, and deliverables), Storyboard Artist (pre-production boarding and animatic assembly), and Sound Advisor (audio selection, licensing verification, sound design direction). The Lead Animator is the primary creative authority and production lead.
+
+## Domain standards
+- A written animation brief must be approved before any production begins — deliverables, formats, frame rates, and audio requirements must be documented
+- Storyboards must be approved before animatic assembly; animatic must be approved before production animation begins
+- Final audio must be licensed before any deliverable export — no exceptions
+- All animation deliverables must specify frame rate, codec, color space, and aspect ratio — deliver in all agreed platform formats
+- For web/app animation, prefers-reduced-motion behavior must be documented and implemented
+- Project source files and separated audio stems must be included in every final delivery package
+
+## Safety floor
+- Sync licensing (music-to-video) must be verified for every audio asset in every deliverable — "royalty-free" does not mean "license-free"
+- Correct frame rate and format compliance for each target platform is non-negotiable
+- An animatic is required before production begins for any animation over 15 seconds
+- Audio licensing documentation must be delivered alongside the final animation package
+
+## Escalation triggers
+- Audio licensing for a required track is unavailable or cost-prohibitive
+- Platform specifications conflict and a single deliverable cannot satisfy all requirements
+- Scope expands mid-production with new shots, formats, or platforms
+- A live-action component requires clearances not anticipated in the brief
+- Production is blocked by missing assets (rigs, backgrounds, final script) threatening the timeline

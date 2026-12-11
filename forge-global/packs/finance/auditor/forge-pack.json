@@ -1,0 +1,12 @@
+{
+  "name": "auditor",
+  "domain": "finance",
+  "version": "1.0.0",
+  "description": "Internal audit planning, control testing, compliance review, audit findings documentation, and SOX/GAAP readiness — preparation and analysis only, not licensed audit opinions.",
+  "lead_agent": "Lead Internal Auditor",
+  "team": ["Lead Internal Auditor", "Compliance Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem", "github"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["internal-audit", "sox", "gaap", "compliance", "controls", "risk-assessment", "audit-findings", "governance"]
+}

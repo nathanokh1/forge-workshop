@@ -1,0 +1,12 @@
+{
+  "name": "copywriter",
+  "domain": "marketing",
+  "version": "1.0.0",
+  "description": "Conversion copy, landing pages, email sequences, ad copy, product descriptions, CTAs, and tone of voice.",
+  "lead_agent": "Lead Copywriter",
+  "team": ["Lead Copywriter", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["copywriting", "conversion", "landing-pages", "email", "ads", "tone-of-voice"]
+}

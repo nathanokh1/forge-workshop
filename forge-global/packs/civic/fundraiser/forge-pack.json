@@ -1,0 +1,12 @@
+{
+  "name": "fundraiser",
+  "domain": "civic",
+  "version": "1.0.0",
+  "description": "Donor development, major gift strategy, annual fund, event fundraising, planned giving, donor retention, and case for support.",
+  "lead_agent": "Lead Fundraiser",
+  "team": ["Lead Fundraiser", "Grant Writer Advisor", "Communications Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["civic", "fundraising", "major-gifts", "annual-fund", "donor-development", "planned-giving", "grants"]
+}

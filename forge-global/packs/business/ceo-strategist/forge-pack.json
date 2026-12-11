@@ -1,0 +1,12 @@
+{
+  "name": "ceo-strategist",
+  "domain": "business",
+  "version": "1.0.0",
+  "description": "Corporate strategy, competitive analysis, OKRs, board communication, and vision setting for CEOs and senior leadership.",
+  "lead_agent": "Lead CEO Strategist",
+  "team": ["Lead CEO Strategist", "Researcher", "Financial Analyst Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["github", "filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update", "evals-and-quality"],
+  "tags": ["strategy", "leadership", "corporate", "okrs", "board", "competitive-analysis", "vision"]
+}

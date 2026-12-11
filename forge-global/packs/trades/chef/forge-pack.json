@@ -1,0 +1,12 @@
+{
+  "name": "chef",
+  "domain": "trades",
+  "version": "1.0.0",
+  "description": "Recipe development, culinary technique, menu planning, flavor pairing, nutritional balance, kitchen management, food cost, and dietary accommodations.",
+  "lead_agent": "Lead Chef",
+  "team": ["Lead Chef", "Nutritionist Advisor", "Sourcing Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["trades", "culinary", "recipes", "menu-planning", "food-safety", "kitchen-management", "flavor-pairing"]
+}

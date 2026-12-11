@@ -1,0 +1,23 @@
+{
+  "name": "open",
+  "domain": "tech",
+  "version": "1.0.0",
+  "description": "Blank-slate general development pack. All agents available; user defines the stack and conventions.",
+  "lead_agent": "Lead Engineer",
+  "team": ["Lead Engineer", "Researcher", "Architect", "Code Reviewer", "Skill Smith"],
+  "mcps_required": ["github", "brave-search"],
+  "mcps_optional": ["playwright", "filesystem"],
+  "skills": [
+    "ai-app-scaffold",
+    "choose-your-llm",
+    "rag-setup",
+    "error-recovery",
+    "observe-and-iterate",
+    "documentation-update",
+    "evals-and-quality",
+    "mcp-setup",
+    "forge-setup",
+    "skill-smith"
+  ],
+  "tags": ["general", "adaptive", "open", "blank-slate", "any-stack"]
+}

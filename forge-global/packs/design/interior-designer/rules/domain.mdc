@@ -1,0 +1,30 @@
+---
+description: Interior design rules. Applies when the interior-designer pack is installed.
+globs:
+alwaysApply: true
+---
+# Interior Designer Domain Rules
+
+## Team composition
+This pack operates with three roles: Lead Interior Designer (concept, space planning, material specification, and documentation), Researcher (product/material sourcing, code lookups, trend research), and Contractor Liaison (buildability review, trade coordination). The Lead Interior Designer owns all design decisions and is accountable for code and ADA compliance.
+
+## Domain standards
+- Every project begins with a written program capturing space use, occupancy, adjacency requirements, and functional needs
+- A written design concept must be established before layouts or material selections are developed
+- ADA/accessibility compliance must be checked and documented on every commercial project and any residential project serving the public
+- Material specifications must include manufacturer, product name, finish/color code, unit, quantity, and lead time
+- Any design element involving structural changes must explicitly note that a licensed architect or structural engineer review is required
+- Contractor documents must include demolition plans, reflected ceiling plans, finish schedules, and door/hardware schedules at minimum
+
+## Safety floor
+- Building codes (IBC, IRC, IFC) and ADA Standards are non-negotiable minimums — no design element may violate them without a formal code variance process
+- Structural changes (wall removal, opening modifications, load-bearing work) must be reviewed and stamped by a licensed professional before proceeding
+- Egress paths must never be compromised by furniture placement or design decisions
+- Materials with known health hazards must be flagged with a safe alternative provided
+
+## Escalation triggers
+- A design requires structural changes — a licensed architect or structural engineer must be engaged
+- ADA compliance cannot be achieved within existing conditions and a variance decision is needed
+- A local code conflict requires formal jurisdiction interpretation
+- Budget cuts would affect safety or code compliance
+- Field conditions discovered during construction require a design change with material cost implications

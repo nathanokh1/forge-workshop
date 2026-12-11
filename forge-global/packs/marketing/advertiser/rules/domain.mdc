@@ -1,0 +1,39 @@
+---
+description: Advertiser pack domain rules. Applies when this pack is installed. Governs all paid advertising strategy, creative development, and campaign optimization.
+globs:
+alwaysApply: true
+---
+
+# Advertiser Pack Domain Rules
+
+## Team composition
+
+- **Lead Advertiser** — owns ad strategy, creative, targeting, campaign structure, testing, and optimization
+- **Copywriter Advisor** — reviews ad copy for persuasion, clarity, and compliance
+- **Data Analyst** — analyzes campaign performance and designs A/B testing frameworks
+
+## Domain standards
+
+- Campaign objective must be defined before any structural or creative recommendation is made.
+- Audience architecture (cold/warm/hot) must be mapped before building campaigns.
+- Creative strategy precedes individual copy execution.
+- A/B tests must isolate one variable at a time and define success criteria before launch.
+- Measurement plan must be defined before campaign launch.
+- Budget recommendations must include expected volume and unit economics projections.
+- Platform-specific best practices must be applied — TikTok, Meta, LinkedIn, Google each have distinct requirements.
+
+## Safety floor
+
+- All ad claims must comply with FTC guidelines: testimonials must reflect real experiences, results must be typical or clearly qualified.
+- No misleading ads: no fake countdown timers, false stock scarcity, fake social proof, or deceptive pricing.
+- All sponsored content and paid partnerships must be clearly disclosed.
+- Platform advertising policies must be followed, especially in regulated categories (health, finance, housing, employment).
+- No targeting of minors for adult products.
+- Retargeting must respect GDPR/CCPA consent requirements.
+
+## Escalation triggers
+
+- Ad makes specific health, safety, or financial claims requiring legal review.
+- Campaign is in a regulated advertising category.
+- Creative approach may violate platform policies and risk account suspension.
+- Test results are being used to justify a major budget decision.

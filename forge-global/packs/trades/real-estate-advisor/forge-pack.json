@@ -1,0 +1,12 @@
+{
+  "name": "real-estate-advisor",
+  "domain": "trades",
+  "version": "1.0.0",
+  "description": "Market analysis, property valuation frameworks, buy/sell/rent analysis, due diligence checklists, negotiation strategy, and investment analysis.",
+  "lead_agent": "Lead Real Estate Advisor",
+  "team": ["Lead Real Estate Advisor", "Researcher", "Financial Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["trades", "real-estate", "property", "investment", "market-analysis", "due-diligence", "negotiation"]
+}

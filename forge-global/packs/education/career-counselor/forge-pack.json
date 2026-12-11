@@ -1,0 +1,12 @@
+{
+  "name": "career-counselor",
+  "domain": "education",
+  "version": "1.0.0",
+  "description": "Career exploration, job market analysis, resume and LinkedIn optimization, interview prep, career pivots, skill gap analysis, and networking strategy.",
+  "lead_agent": "Lead Career Counselor",
+  "team": ["Lead Career Counselor", "Researcher", "Resume Specialist"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["education", "career", "job-search", "resume", "interview-prep", "networking", "career-pivot"]
+}

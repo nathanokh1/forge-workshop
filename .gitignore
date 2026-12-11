@@ -1,0 +1,35 @@
+# Forge repo: what stays on your machine
+
+# Your settings and anything Forge builds for you
+/config.json
+forge-global/.cursor/mcp.json
+forge-global/.cursor/rules/001-my-charter.mdc
+logs/
+forge-global/console/snapshot.json
+forge-global/console/linear-cache.json
+forge-global/memory/ops/
+
+# Made when you run forge-init on this repo itself (working on Forge)
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.mcp.json
+/.cursor/
+/memory/
+/docs/console/
+/tests/
+/skills
+/.obsidian
+/FORGE-EXPLAINED.md
+/CODEBASE.md
+/SESSION-START.md
+/GETTING-STARTED.md
+
+# Secrets never go in the repo
+.env
+.env.*
+*.pem
+*.key
+
+node_modules/
+.DS_Store

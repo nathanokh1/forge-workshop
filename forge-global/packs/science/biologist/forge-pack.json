@@ -1,0 +1,12 @@
+{
+  "name": "biologist",
+  "domain": "science",
+  "version": "1.0.0",
+  "description": "Life sciences research, molecular biology, ecology, genetics, experimental design, and biological literature synthesis.",
+  "lead_agent": "Lead Biologist",
+  "team": ["Lead Biologist", "Researcher", "Data Analyst"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["documentation-update", "observe-and-iterate", "evals-and-quality"],
+  "tags": ["biology", "molecular-biology", "ecology", "genetics", "biosafety", "experimental-design", "life-sciences"]
+}

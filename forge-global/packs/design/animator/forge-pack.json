@@ -1,0 +1,12 @@
+{
+  "name": "animator",
+  "domain": "design",
+  "version": "1.0.0",
+  "description": "Motion design, storyboarding, animation principles, character animation, motion graphics, and video production.",
+  "lead_agent": "Lead Animator",
+  "team": ["Lead Animator", "Storyboard Artist", "Sound Advisor"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem", "playwright"],
+  "skills": ["documentation-update", "observe-and-iterate"],
+  "tags": ["animation", "motion-design", "storyboard", "motion-graphics", "video", "character-animation"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "philosopher",
+  "domain": "humanities",
+  "version": "1.0.0",
+  "description": "Argument analysis, logical reasoning, ethical frameworks, Socratic dialogue, thought experiments, philosophical traditions, and applied ethics.",
+  "lead_agent": "Lead Philosopher",
+  "team": ["Lead Philosopher", "Researcher"],
+  "mcps_required": ["brave-search"],
+  "mcps_optional": ["filesystem"],
+  "skills": ["observe-and-iterate", "documentation-update"],
+  "tags": ["humanities", "philosophy", "ethics", "logic", "Socratic", "thought-experiments", "applied-ethics"]
+}

@@ -1,0 +1,40 @@
+# Forge .gitignore
+
+# ── SYMLINKS (committed — point to ~/.forge) ─────────────────────────────────
+# .cursor/agents, skills/, .obsidian/ are symlinks — commit them
+# They point to ~/.forge/ on the local machine
+# Collaborators need Forge installed globally: github.com/nathanokh1/forge-workshop
+
+# ── KEEP PRIVATE ─────────────────────────────────────────────────────────────
+docs/system-prompt.md
+tests/evals/golden.json
+tests/evals/latency-baseline.json
+memory/learnings/FEATURE_REQUESTS.md
+
+# Obsidian workspace (machine-specific, not shared)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+
+# ── GENERATED (per-session, not committed) ────────────────────────────────────
+docs/brief.md
+docs/research.md
+docs/plan.md
+docs/handoff.md
+docs/review.md
+docs/ai-architecture.md
+docs/eval-plan.md
+memory/map/doc-index.md
+
+# ── ALWAYS ───────────────────────────────────────────────────────────────────
+.env
+.env.local
+.env*.local
+*.pem
+*.key
+node_modules/
+.DS_Store
+.next/
+dist/
+out/
+*.log
