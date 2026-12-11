@@ -171,6 +171,8 @@ alias forge-update=\"bash \$FORGE_DIR/forge-global/scripts/forge-update.sh\"
 alias forge-init=\"bash \$FORGE_DIR/forge-global/scripts/forge-init.sh\"
 alias forge-open=\"bash \$FORGE_DIR/forge-global/scripts/forge-open.sh\"
 alias forge-console=\"bash \$FORGE_DIR/forge-global/scripts/forge-console.sh\"
+alias forge-first-run=\"bash \$FORGE_DIR/forge-global/scripts/forge-first-run.sh\"
+alias forge-uninstall=\"bash \$FORGE_DIR/forge-global/scripts/forge-uninstall.sh\"
 source \"\$FORGE_DIR/forge-global/scripts/forge-shell-hook.sh\"
 # ──────────────────────────────────────────────────────────────────────────"
 

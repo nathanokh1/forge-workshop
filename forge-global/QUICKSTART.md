@@ -87,6 +87,17 @@ and it never leaves your computer.
 - Windows: `%USERPROFILE%\.forge\forge-global\.cursor\rules\001-my-charter.mdc`
 - Mac / Linux: `~/.forge/forge-global/.cursor/rules/001-my-charter.mdc`
 
+## Uninstall
+
+Run `forge-uninstall`. It removes Forge's commands, background service and Console shortcuts, and moves
+the install folder aside (to `.forge-uninstalled-<date>`) instead of deleting it. Your projects, saved
+memories and API keys stay.
+
+If the `forge-uninstall` command isn't there (older installs):
+
+- Mac / Linux: `curl -fsSL https://raw.githubusercontent.com/nathanokh1/forge-workshop/main/forge-global/scripts/forge-uninstall.sh | bash`
+- Windows: `irm https://raw.githubusercontent.com/nathanokh1/forge-workshop/main/forge-global/scripts/windows/forge-uninstall.ps1 | iex`
+
 ## If something goes wrong
 
 - Windows: run `forge-doctor`. It checks every part and tells you the fix.

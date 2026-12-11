@@ -335,6 +335,7 @@ function forge-first-run { & "`$env:FORGE_DIR\forge-global\scripts\windows\forge
 function forge-doctor { & "`$env:FORGE_DIR\forge-global\scripts\windows\forge-doctor.ps1" @args }
 function forge-open   { & "`$env:FORGE_DIR\forge-global\scripts\windows\forge-open.ps1" @args }
 function forge-console { & "`$env:FORGE_DIR\forge-global\scripts\windows\forge-console.ps1" @args }
+function forge-uninstall { & "`$env:FORGE_DIR\forge-global\scripts\windows\forge-uninstall.ps1" @args }
 . "`$env:FORGE_DIR\forge-global\scripts\windows\forge-shell-hook.ps1"
 # -----------------------------------------------------------------------------
 "@
@@ -360,7 +361,7 @@ function forge-console { & "`$env:FORGE_DIR\forge-global\scripts\windows\forge-c
     $alreadyConfigured = Select-String -Path $PROFILE -Pattern "forge-shell-hook" -Quiet 2>$null
     if ($alreadyConfigured) {
         $added = @()
-        foreach ($fn in @("forge-first-run", "forge-doctor", "forge-console", "forge-open")) {
+        foreach ($fn in @("forge-first-run", "forge-doctor", "forge-console", "forge-open", "forge-uninstall")) {
             if (Add-MissingForgeProfileFunction -Name $fn -ProfilePath $PROFILE) {
                 $added += $fn
             }
