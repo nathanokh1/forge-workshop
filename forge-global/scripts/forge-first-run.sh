@@ -155,26 +155,71 @@ if [ -n "$approver" ] && [ -f "$MY_CHARTER" ] && grep -q "Approver: (your name)"
   APPROVER="$approver" node -e 'const fs=require("fs");const f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace("Approver: (your name)","Approver: "+process.env.APPROVER));' "$MY_CHARTER"
 fi
 
-# --- Optional: GitHub sign-in --------------------------------------------------
+# --- Accounts -------------------------------------------------------------------
+# GitHub (recommended), Linear (optional), and an AI coding tool. Each can be skipped
+# and connected later from the Console: Connections.
+
+open_url() { if command -v open >/dev/null 2>&1; then open "$1"; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$1" >/dev/null 2>&1; fi; }
 
 echo ""
+echo "Accounts"
+echo "  Forge connects to a few accounts. Skip any of them; you can connect later in the Console (Connections)."
+
+# GitHub
+echo ""
+echo "  GitHub (recommended): agents open pull requests for you, and you can add projects from your repos."
 if command -v gh >/dev/null 2>&1; then
   if gh auth status >/dev/null 2>&1; then
-    echo "[OK] GitHub: signed in"
+    echo "    [OK] Signed in to GitHub"
   else
-    read -rp "Sign in to GitHub now so agents can open pull requests? Opens your browser. [y/N] " ans
-    if [[ "$ans" =~ ^[yY] ]]; then gh auth login --web --git-protocol https || true; fi
+    read -rp "    Do you have a GitHub account? [y = sign in now / n = I need one / s = skip] " ans
+    if [[ "$ans" =~ ^[yY] ]]; then
+      echo "    Your browser opens. Approve Forge there, then come back here."
+      gh auth login --web --git-protocol https || true
+    elif [[ "$ans" =~ ^[nN] ]]; then
+      echo "    Opening github.com/signup. It's free. Sign in later from the Console: Connections, then Sign in."
+      open_url "https://github.com/signup"
+    fi
   fi
   if ! grep -q "forge: github token from gh" "$SHELLRC" 2>/dev/null; then
     echo '[ -z "$GITHUB_TOKEN" ] && command -v gh >/dev/null 2>&1 && export GITHUB_TOKEN="$(gh auth token 2>/dev/null)"  # forge: github token from gh' >> "$SHELLRC"
   fi
+else
+  echo "    The GitHub tool (gh) isn't installed, so this is skipped for now."
+  echo "    Get it later: brew install gh (Mac) or https://cli.github.com, then Connections in the Console."
+fi
+
+# Linear
+echo ""
+echo "  Linear (optional): use it as your project board. Without it, each project has a simple local board."
+if [ "$(cfg_get linear.enabled)" = "true" ]; then
+  echo "    [OK] Linear is on"
+else
+  read -rp "    Do you already use Linear for planning? Most people can skip this. [y/N] " ans
+  if [[ "$ans" =~ ^[yY] ]]; then
+    cfg_set linear.enabled true
+    node "$FORGE_DIR/forge-global/bin/forge-mcp.mjs" 2>/dev/null || true
+    echo "    [OK] Linear is on. Your agent signs you in the first time it uses Linear."
+  fi
+fi
+
+# AI coding tool
+echo ""
+tools=""
+if command -v cursor >/dev/null 2>&1 || [ -d "/Applications/Cursor.app" ]; then tools="Cursor"; fi
+if command -v claude >/dev/null 2>&1; then tools="${tools:+$tools, }Claude Code"; fi
+if [ -n "$tools" ]; then
+  echo "  [OK] AI coding tool found: $tools"
+else
+  echo "  AI coding tool: you'll work in Cursor (https://cursor.com) or Claude Code (https://claude.com/claude-code)."
+  echo "    Neither was found on this computer yet. Install one whenever you're ready; Forge is already set up for both."
 fi
 
 # --- Optional: keys for extras --------------------------------------------------
 
 if [ "$RECONFIGURE" = true ] || { [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -z "${CURSOR_API_KEY:-}" ] && [ -z "${BRAVE_API_KEY:-}" ]; }; then
   echo ""
-  echo "Forge works without any keys. Keys only turn on extras (agents starting on their own, web search)."
+  echo "Forge works without any keys. Keys only turn on extras. You can also add them later in the Console: Connections, Keys."
   read -rp "Add optional keys now? [y/N] " ans
   if [[ "$ans" =~ ^[yY] ]]; then
     k=$(ask_value "Cursor API key" "Lets Forge start Cursor agents on its own." "cursor.com/settings, API Keys" "" "${CURSOR_API_KEY:-}" "true")

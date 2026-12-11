@@ -17,6 +17,17 @@ You don't have to install Git, Python or Node yourself. The installer checks the
 install what's missing (Homebrew on Mac, winget on Windows, apt on Ubuntu), without upgrading anything you
 already have. On some Macs, Homebrew has to build Python from source, which can take a while.
 
+## Accounts you'll want
+
+| Account | Why | Get one |
+|---|---|---|
+| **GitHub** (recommended, free) | Agents open pull requests for you, and you can add projects from your repos | [github.com/signup](https://github.com/signup) |
+| **An AI coding tool** | Where you actually work with the agent | [Cursor](https://cursor.com) or [Claude Code](https://claude.com/claude-code) |
+| **Linear** (optional) | Use it as your project board. Skip it unless you already use Linear | [linear.app](https://linear.app) |
+
+The setup wizard asks about each one, and you can skip any of them and connect later in the
+Console under **Connections**. No API keys are needed to start.
+
 ## 1. Run one command
 
 **Mac** (Terminal)
@@ -40,9 +51,11 @@ for you. Say yes. Your computer may ask for your password.
 2. **Your projects folder.** Where your code lives, like `~/Projects` or `C:\Projects`.
    If it doesn't exist yet, Forge creates it.
 
-After that it asks two yes/no extras. Both are fine to skip:
+Then it asks about your accounts. All of them are fine to skip:
 
-- **Sign in to GitHub?** Lets agents open pull requests. Uses your browser, no token to copy.
+- **GitHub:** if you have an account, it signs you in through your browser (no token to copy). If you don't, it opens the free sign-up page.
+- **Linear:** only if you already use it.
+- **AI coding tool:** it checks whether Cursor or Claude Code is installed and tells you where to get one if not.
 - **Add optional keys?** Only for agents that start on their own. Normal use needs none. You can also add keys later from the Console: **Connections**, then **Keys**.
 
 ## 3. Add a project in the Console

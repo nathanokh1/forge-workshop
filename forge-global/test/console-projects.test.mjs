@@ -96,6 +96,17 @@ test("server: add is refused from other sites and without the Console header", {
     assert.ok(fs.existsSync(path.join(projects, "notes", "memory", "ops", "project.json")));
     assert.ok((await ok.json()).projectId, "returns the new project's id so the Console can open it");
 
+    const post = (p, b, extra = {}) => fetch(`http://127.0.0.1:${port}${p}`, { method: "POST", headers: { ...json, "X-Forge-Console": "1", ...extra }, body: JSON.stringify(b) });
+    // The Forge Guide is listed first, read-only, with a live checklist
+    const plist = (await (await fetch(`http://127.0.0.1:${port}/api/console/projects`)).json()).projects;
+    assert.equal(plist[0].id, "forge-guide");
+    const gb = await (await fetch(`http://127.0.0.1:${port}/api/console/board?project=forge-guide`)).json();
+    assert.equal(gb.boardSource, "guide");
+    assert.ok(gb.issues.length >= 5 && gb.content.flows.items.length === 5);
+    assert.equal((await post("/api/console/issue", { id: "guide-1", stateId: "g-done" })).status, 400, "guide is read-only");
+    const lib = await (await fetch(`http://127.0.0.1:${port}/api/console/library`)).json();
+    assert.ok(lib.articles.length >= 20 && lib.projects[0].id === "forge-guide");
+
     // Setup screen data
     const st = await (await fetch(`http://127.0.0.1:${port}/api/console/setup`)).json();
     assert.equal(st.local, true);
@@ -103,7 +114,6 @@ test("server: add is refused from other sites and without the Console header", {
     assert.ok(!st.tools.some((t) => t.name === "linear"), "Linear is an account, not a tool switch");
     assert.equal(st.linear.enabled, false);
 
-    const post = (p, b, extra = {}) => fetch(`http://127.0.0.1:${port}${p}`, { method: "POST", headers: { ...json, "X-Forge-Console": "1", ...extra }, body: JSON.stringify(b) });
     const cfgFile = path.join(forgeDir, "config.json");
     // Switches need the Console header, like every action
     assert.equal((await fetch(`http://127.0.0.1:${port}/api/console/tool`, { method: "POST", headers: json, body: JSON.stringify({ name: "filesystem", on: true }) })).status, 403);
@@ -210,4 +220,35 @@ test("keys: rotate reminder by the date saved, never the value", async () => {
   assert.equal(keyStatus([], env, {}, now)[0].rotateDue, true, "no date known: suggest rotating");
   assert.equal(keyStatus([], {}, {}, now)[0].rotateDue, false, "not set: nothing to rotate");
   assert.ok(!JSON.stringify(keyStatus([], env, cfg, now)).includes('"x"'));
+});
+
+test("Forge Guide: articles, diagrams, glossary, and a library that finds them", async () => {
+  const { loadArticles, guideContent, guideBoard } = await import("../console/lib/guide.mjs");
+  const arts = loadArticles();
+  assert.ok(arts.length >= 20, "about 20 articles");
+  for (const a of arts) {
+    assert.ok(a.title && a.section && a.summary && a.body.length > 300, "article " + a.id + " is complete");
+    assert.ok(!/\u2014/.test(a.body + a.title + a.summary), "no em dashes in " + a.id);
+  }
+  assert.deepEqual([...new Set(arts.map((a) => a.section))], ["Getting set up", "How Forge works", "Learn AI"]);
+  const c = guideContent();
+  assert.equal(c.flows.items.length, 5);
+  assert.ok(c.tabs.find((t) => t.kind === "glossary").terms.length >= 40);
+  assert.ok(!JSON.stringify(c).includes("\u2014"));
+  const b = guideBoard({ github: { signedIn: true }, linear: { enabled: false } }, 0);
+  assert.equal(b.issues.find((i) => i.title === "Sign in to GitHub").statusType, "completed", "checklist ticks from real setup");
+  assert.equal(b.issues.find((i) => i.title === "Add your first project").statusType, "unstarted");
+
+  globalThis.window = {};
+  const src = fs.readFileSync(path.resolve(HERE, "..", "console", "library.js"), "utf8");
+  new Function("window", src)(globalThis.window);
+  const L = globalThis.window.ForgeLibrary;
+  const data = { articles: arts, projects: [{ id: "forge-guide", name: "Forge Guide", content: c, issues: [] }] };
+  const top = (q) => L.search(q, data, {})[0];
+  assert.equal(top("what is MCP").e.article, "mcp-explained");
+  assert.equal(top("how do I add a project").e.article, "first-project");
+  assert.equal(top("rotate my api keys").e.article, "api-keys");
+  assert.ok(L.search("contxt window", data, {}).some((r) => r.e.title.toLowerCase().includes("context")), "typos still find it");
+  assert.ok(L.md("| a | b |\n|---|---|\n| 1 | 2 |").includes("<table"), "tables render");
+  assert.ok(!L.md("[x](javascript:alert(1))").includes("href"), "only https links");
 });

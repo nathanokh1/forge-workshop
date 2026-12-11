@@ -1,0 +1,580 @@
+{
+  "version": 1,
+  "title": "Forge Guide",
+  "flows": {
+    "label": "Flows",
+    "hint": "How Forge works, step by step. Gold boxes are you.",
+    "classDefs": "classDef you stroke:#c49e44,stroke-width:2px\nclassDef file stroke-dasharray:4 3",
+    "items": [
+      {
+        "id": "install",
+        "title": "Installing Forge",
+        "text": "One command checks your tools, installs Forge, starts its memory, asks two questions, then opens the Console.",
+        "mermaid": "flowchart LR\n  A[\"You run the install command\"]:::you --> B{\"Git, Python, Node ready?\"}\n  B -->|no| C[\"Offers to install them\"]:::you --> D\n  B -->|yes| D[\"Copies Forge to .forge\"]\n  D --> E[\"Starts memory in the background\"]\n  E --> F[\"Asks your name and projects folder\"]:::you\n  F --> G[\"Opens the Console\"]"
+      },
+      {
+        "id": "add",
+        "title": "Adding a project",
+        "text": "Three ways in. All of them run forge-init, which links Forge's rules, roles and skills into the project and gives it a memory folder.",
+        "mermaid": "flowchart LR\n  A[\"+ Add project, this computer\"]:::you --> F\n  B[\"+ Add project, from GitHub\"]:::you --> C[\"Copy the repo\"] --> F\n  D[\"Say: add this to Forge\"]:::you --> F\n  F[\"forge-init\"] --> G[\"AGENTS.md + CLAUDE.md\"]:::file\n  F --> H[\"memory/\"]:::file\n  F --> I[\"Roles, skills, tools linked\"]\n  G --> J[\"Shows in the Console\"]"
+      },
+      {
+        "id": "session",
+        "title": "A working session",
+        "text": "Each session starts from the project's memory and the Charter, works through the roles, checks itself, and writes back what it learned.",
+        "mermaid": "flowchart TD\n  A[\"You open the project and ask\"]:::you --> B[\"Agent reads AGENTS.md: The Charter, your rules\"]\n  B --> C[\"Reads memory: plan, learnings, map\"]\n  C --> D[\"Plans\"] --> E{\"Risky step?\"}\n  E -->|yes| F[\"Asks you\"]:::you --> G\n  E -->|no| G[\"Builds\"]\n  G --> H[\"Checks: tests, review\"]\n  H -->|fails| G\n  H -->|passes| I[\"Writes back to memory\"]:::file\n  I --> J[\"Reports to you\"]:::you"
+      },
+      {
+        "id": "roles",
+        "title": "How the roles hand off",
+        "text": "Bigger work moves through specialist roles. Each reads the last one's handoff in docs/ and writes its own.",
+        "mermaid": "flowchart LR\n  A[\"Your idea\"]:::you --> B[\"Ideation: brief\"]\n  B --> C[\"Researcher: what exists\"]\n  C --> D[\"Architect: plan\"]\n  D --> E[\"Builder: code\"]\n  E --> F[\"Code reviewer: check\"]\n  F -->|changes needed| E\n  F -->|approved| G[\"You merge\"]:::you\n  S[\"Skill-smith: new skills when there's a gap\"] -.-> E"
+      },
+      {
+        "id": "update",
+        "title": "Updating",
+        "text": "Forge only moves to numbered releases, and only when you press Update. Every project picks up the new version at once.",
+        "mermaid": "flowchart LR\n  A[\"New release on GitHub\"] --> B[\"Console shows Update\"]\n  B --> C[\"You read what's new\"]:::you\n  C --> D[\"Update now\"]:::you\n  D --> E{\"Forge files changed locally?\"}\n  E -->|yes| F[\"Stops and tells you why\"]\n  E -->|no| G[\"Moves to the release\"]\n  G --> H[\"Console restarts\"]\n  H --> I[\"All projects use it\"]"
+      }
+    ]
+  },
+  "tabs": [
+    {
+      "id": "features",
+      "label": "Features",
+      "itemLabel": "Feature",
+      "kind": "catalog",
+      "hint": "What Forge does today, and what's coming.",
+      "search": "Search features",
+      "readiness": "Forge readiness",
+      "statuses": [
+        {
+          "k": "live",
+          "label": "Live",
+          "color": "#97c459"
+        },
+        {
+          "k": "off",
+          "label": "Built, switched off",
+          "color": "#c49e44"
+        },
+        {
+          "k": "planned",
+          "label": "Planned",
+          "color": "#85b7eb"
+        }
+      ],
+      "groups": [
+        {
+          "k": "agents",
+          "label": "Agents",
+          "hint": "Roles, skills and which tools work with Forge."
+        },
+        {
+          "k": "memory",
+          "label": "Memory",
+          "hint": "How projects remember."
+        },
+        {
+          "k": "rules",
+          "label": "Rules",
+          "hint": "The Charter and yours."
+        },
+        {
+          "k": "console",
+          "label": "Console",
+          "hint": "The dashboard on your computer."
+        },
+        {
+          "k": "boards",
+          "label": "Boards",
+          "hint": "Where cards live."
+        },
+        {
+          "k": "setup",
+          "label": "Setup",
+          "hint": "Installing and removing."
+        }
+      ],
+      "titleKey": "n",
+      "groupKey": "g",
+      "statusKey": "s",
+      "fields": [
+        {
+          "key": "d",
+          "label": "Does"
+        },
+        {
+          "key": "h",
+          "label": "Where"
+        },
+        {
+          "key": "u",
+          "label": "When"
+        }
+      ],
+      "items": [
+        {
+          "n": "Agent roles",
+          "g": "agents",
+          "s": "live",
+          "d": "Six roles: Ideation, Researcher, Architect, Builder, Code reviewer, Skill-smith.",
+          "h": "Every project, through AGENTS.md and .claude/agents",
+          "u": "Bigger work, or when you ask for a role"
+        },
+        {
+          "n": "Project memory",
+          "g": "memory",
+          "s": "live",
+          "d": "Working docs, learnings, a capability map and a doc index per project.",
+          "h": "memory/ and docs/ in each project",
+          "u": "Every session reads it; agents write back"
+        },
+        {
+          "n": "Memory service",
+          "g": "memory",
+          "s": "live",
+          "d": "Makes project notes searchable by meaning, on your computer.",
+          "h": "Runs in the background (port 8765)",
+          "u": "Automatically, if installed"
+        },
+        {
+          "n": "The Charter",
+          "g": "rules",
+          "s": "live",
+          "d": "Ten fixed safety rules every agent follows first.",
+          "h": "000-charter.mdc",
+          "u": "Always"
+        },
+        {
+          "n": "Your own Charter",
+          "g": "rules",
+          "s": "live",
+          "d": "Your own rules, never overwritten by updates.",
+          "h": "001-my-charter.mdc",
+          "u": "Always, after The Charter"
+        },
+        {
+          "n": "Skills",
+          "g": "agents",
+          "s": "live",
+          "d": "About 25 playbooks agents use when a task matches.",
+          "h": "forge-global/skills",
+          "u": "When a task matches a skill"
+        },
+        {
+          "n": "Works with any agent",
+          "g": "agents",
+          "s": "live",
+          "d": "Cursor, Claude Code, and any agent that reads AGENTS.md.",
+          "h": "AGENTS.md, CLAUDE.md, .claude/, .cursor/",
+          "u": "Every project"
+        },
+        {
+          "n": "Console",
+          "g": "console",
+          "s": "live",
+          "d": "Local dashboard for all your projects.",
+          "h": "http://127.0.0.1:8771",
+          "u": "forge-console"
+        },
+        {
+          "n": "Library",
+          "g": "console",
+          "s": "live",
+          "d": "Search everything in plain words, with typo and synonym help.",
+          "h": "Console, Library",
+          "u": "Any time; press / to search"
+        },
+        {
+          "n": "Add project",
+          "g": "console",
+          "s": "live",
+          "d": "From this computer, from GitHub, or by asking in chat.",
+          "h": "Console, + Add project",
+          "u": "When you start or bring in a project"
+        },
+        {
+          "n": "Connections",
+          "g": "console",
+          "s": "live",
+          "d": "GitHub sign-in, Linear, agent tools on or off.",
+          "h": "Console, Connections",
+          "u": "Whenever you change what's linked"
+        },
+        {
+          "n": "Keys and rotation",
+          "g": "console",
+          "s": "live",
+          "d": "Add API keys safely and get reminded to replace them.",
+          "h": "Console, Connections, Keys",
+          "u": "Only for the extras that need a key"
+        },
+        {
+          "n": "Update button",
+          "g": "console",
+          "s": "live",
+          "d": "Plain-words release notes and one-click updates.",
+          "h": "Console, top bar",
+          "u": "When a new release is out"
+        },
+        {
+          "n": "Linear board",
+          "g": "boards",
+          "s": "live",
+          "d": "Use Linear as the board instead of the local one.",
+          "h": "Connections, Linear",
+          "u": "Optional"
+        },
+        {
+          "n": "Local board",
+          "g": "boards",
+          "s": "live",
+          "d": "A simple board in memory/backlog.md, no account needed.",
+          "h": "memory/backlog.md",
+          "u": "Default"
+        },
+        {
+          "n": "Agents start on their own",
+          "g": "agents",
+          "s": "off",
+          "d": "The orchestrator can start agents by itself. Off by default; needs your own key.",
+          "h": "memory/ops/config.json, spawn_mode",
+          "u": "When you turn it on"
+        },
+        {
+          "n": "Meaning search in the Library",
+          "g": "console",
+          "s": "planned",
+          "d": "Find things by meaning in the Console, using a small model on your computer.",
+          "h": "Console, Library",
+          "u": "Planned"
+        },
+        {
+          "n": "Uninstall",
+          "g": "setup",
+          "s": "live",
+          "d": "forge-uninstall removes Forge and keeps your projects and memories.",
+          "h": "forge-uninstall",
+          "u": "When you need it"
+        }
+      ]
+    },
+    {
+      "id": "glossary",
+      "label": "Glossary",
+      "kind": "glossary",
+      "hint": "AI and Forge words in plain language.",
+      "decisions": {
+        "title": "Good to know",
+        "items": [
+          "**Forge is the harness, not the model.** It works with whichever AI you use.",
+          "**Most people need no API keys.** Keys only turn on extras.",
+          "**Everything runs on your computer.** The Console, memory and keys stay local."
+        ]
+      },
+      "kinds": [
+        {
+          "match": "AI",
+          "color": "#85b7eb"
+        },
+        {
+          "match": "Forge",
+          "color": "#c49e44"
+        },
+        {
+          "match": "File",
+          "color": "#97c459"
+        },
+        {
+          "match": "Tools",
+          "color": "#bb87fc"
+        }
+      ],
+      "terms": [
+        {
+          "name": "AI model",
+          "kind": "AI",
+          "text": "The trained program that reads text and writes text back. Claude, GPT, Gemini and Grok are models.",
+          "aka": [
+            "model",
+            "LLM model"
+          ]
+        },
+        {
+          "name": "LLM",
+          "kind": "AI",
+          "text": "Large language model: a model trained on huge amounts of text to predict what comes next.",
+          "aka": [
+            "large language model"
+          ]
+        },
+        {
+          "name": "Token",
+          "kind": "AI",
+          "text": "A small piece of text, usually a word or part of one. Models read, write and charge by tokens."
+        },
+        {
+          "name": "Context window",
+          "kind": "AI",
+          "text": "How much text a model can see at once: your message, files, the conversation and its instructions.",
+          "aka": [
+            "context"
+          ]
+        },
+        {
+          "name": "Prompt",
+          "kind": "AI",
+          "text": "What you ask or tell the model. A good prompt gives the goal and the context it can't guess."
+        },
+        {
+          "name": "System prompt",
+          "kind": "AI",
+          "text": "Instructions the model gets before your message, setting its role and rules. AGENTS.md works like one."
+        },
+        {
+          "name": "Hallucination",
+          "kind": "AI",
+          "text": "When a model states something false with confidence. Checking work catches most of these."
+        },
+        {
+          "name": "Temperature",
+          "kind": "AI",
+          "text": "A setting for how varied answers are. Lower is more predictable, which suits code."
+        },
+        {
+          "name": "Agent",
+          "kind": "AI",
+          "text": "An AI that acts in a loop: looks, decides, uses a tool, checks the result, repeats.",
+          "aka": [
+            "coding agent",
+            "AI agent"
+          ]
+        },
+        {
+          "name": "Tool use",
+          "kind": "AI",
+          "text": "When a model calls a function: read a file, run a command, search. Also called function calling.",
+          "aka": [
+            "function calling",
+            "tool call"
+          ]
+        },
+        {
+          "name": "Harness",
+          "kind": "AI",
+          "text": "Everything around a model: instructions, tools, memory, rules and checks. Forge is a harness.",
+          "aka": [
+            "scaffold",
+            "agent harness"
+          ]
+        },
+        {
+          "name": "MCP",
+          "kind": "AI",
+          "text": "Model Context Protocol: an open standard for plugging tools into AI agents.",
+          "aka": [
+            "model context protocol"
+          ]
+        },
+        {
+          "name": "MCP server",
+          "kind": "AI",
+          "text": "A program that offers tools over MCP, like GitHub, a browser or Forge's memory."
+        },
+        {
+          "name": "RAG",
+          "kind": "AI",
+          "text": "Retrieval-augmented generation: search for the most useful notes first, then answer using them.",
+          "aka": [
+            "retrieval augmented generation",
+            "retrieval"
+          ]
+        },
+        {
+          "name": "Embedding",
+          "kind": "AI",
+          "text": "A list of numbers that stands for a piece of text's meaning, so similar ideas sit close together.",
+          "aka": [
+            "vector"
+          ]
+        },
+        {
+          "name": "Vector database",
+          "kind": "AI",
+          "text": "A store for embeddings that quickly finds the ones nearest in meaning.",
+          "aka": [
+            "vector store"
+          ]
+        },
+        {
+          "name": "Fine-tuning",
+          "kind": "AI",
+          "text": "Training an existing model further on your own examples. Forge doesn't do this; it's a harness, not a model."
+        },
+        {
+          "name": "Open-weight model",
+          "kind": "AI",
+          "text": "A model you can download and run yourself, often with tools like Ollama.",
+          "aka": [
+            "local model",
+            "open model"
+          ]
+        },
+        {
+          "name": "VRAM",
+          "kind": "AI",
+          "text": "Memory on a graphics card. Running models locally needs enough of it to hold the model."
+        },
+        {
+          "name": "Inference",
+          "kind": "AI",
+          "text": "Running a model to get an answer, as opposed to training it."
+        },
+        {
+          "name": "Orchestrator",
+          "kind": "AI",
+          "text": "A coordinator that splits work and hands it to agents. Forge has one, off by default."
+        },
+        {
+          "name": "Human in the loop",
+          "kind": "AI",
+          "text": "A system that stops and asks a person at key points. Forge's Charter builds this in."
+        },
+        {
+          "name": "Forge",
+          "kind": "Forge",
+          "text": "A harness that gives any coding agent the same roles, memory, skills and safety rules in every project."
+        },
+        {
+          "name": "Approver",
+          "kind": "Forge",
+          "text": "You. The person agents ask before anything risky, and whose stop is final."
+        },
+        {
+          "name": "The Charter",
+          "kind": "Forge",
+          "text": "Ten fixed safety rules every Forge agent follows above anything else.",
+          "aka": [
+            "charter"
+          ]
+        },
+        {
+          "name": "My Charter",
+          "kind": "Forge",
+          "text": "Your own rules in 001-my-charter.mdc. Updates never overwrite it."
+        },
+        {
+          "name": "Role",
+          "kind": "Forge",
+          "text": "One of Forge's six agent jobs: Ideation, Researcher, Architect, Builder, Code reviewer, Skill-smith."
+        },
+        {
+          "name": "Skill",
+          "kind": "Forge",
+          "text": "A short playbook (SKILL.md) an agent follows when a task matches.",
+          "aka": [
+            "playbook"
+          ]
+        },
+        {
+          "name": "Handoff",
+          "kind": "Forge",
+          "text": "The short document one role writes in docs/ for the next role to read."
+        },
+        {
+          "name": "Learnings",
+          "kind": "Forge",
+          "text": "Short lessons in memory/learnings/ that outlive one task."
+        },
+        {
+          "name": "Capability map",
+          "kind": "Forge",
+          "text": "memory/map/capability-map.md: what already exists, so nobody rebuilds it."
+        },
+        {
+          "name": "forge-init",
+          "kind": "Forge",
+          "text": "The command that adds Forge to a project. The Console's Add project runs it for you."
+        },
+        {
+          "name": "Console",
+          "kind": "Forge",
+          "text": "Forge's dashboard on your computer at http://127.0.0.1:8771.",
+          "aka": [
+            "dashboard"
+          ]
+        },
+        {
+          "name": "Forge Guide",
+          "kind": "Forge",
+          "text": "This built-in project: articles, diagrams, features and terms. Read-only; updates with Forge."
+        },
+        {
+          "name": "Release",
+          "kind": "Forge",
+          "text": "A numbered version of Forge, like v0.1.4. Forge only updates to releases.",
+          "aka": [
+            "version"
+          ]
+        },
+        {
+          "name": "AGENTS.md",
+          "kind": "File",
+          "text": "The file agents read first in each project. Forge writes a marked section; your text stays."
+        },
+        {
+          "name": "CLAUDE.md",
+          "kind": "File",
+          "text": "One line that tells Claude Code to read AGENTS.md."
+        },
+        {
+          "name": "config.json",
+          "kind": "File",
+          "text": "Your Forge settings in the .forge folder: name, projects folder, Linear, tools."
+        },
+        {
+          "name": "Repo",
+          "kind": "Tools",
+          "text": "Short for repository: a project's folder tracked with Git, often kept on GitHub.",
+          "aka": [
+            "repository"
+          ]
+        },
+        {
+          "name": "Git",
+          "kind": "Tools",
+          "text": "The tool that tracks changes to code, so you can see history and undo."
+        },
+        {
+          "name": "Pull request",
+          "kind": "Tools",
+          "text": "A proposed change on GitHub that someone reviews before it's merged.",
+          "aka": [
+            "PR"
+          ]
+        },
+        {
+          "name": "API key",
+          "kind": "Tools",
+          "text": "A secret code that lets a program use a paid service as you. Never paste one into chat or code.",
+          "aka": [
+            "key",
+            "token",
+            "secret"
+          ]
+        },
+        {
+          "name": "Terminal",
+          "kind": "Tools",
+          "text": "The text window where you type commands. PowerShell on Windows, Terminal on Mac.",
+          "aka": [
+            "PowerShell",
+            "command line",
+            "shell"
+          ]
+        }
+      ]
+    }
+  ]
+}

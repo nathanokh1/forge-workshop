@@ -25,6 +25,7 @@ import { cloneRepo, githubLogin, githubRepos, setLinear, setTool, setupState, sn
 import { applyUpdate, releaseStatus } from "../bin/forge-release.mjs";
 import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
+import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FORGE_CONSOLE_PORT || 8771);
@@ -122,13 +123,14 @@ async function rebuildAndFind(dir) {
 }
 
 function projectList(snap) {
-  return (snap.projects || []).map((p) => ({
+  const guide = { id: GUIDE_ID, name: "Forge Guide", url: "", color: "#c49e44", path: "", guide: true };
+  return [guide].concat((snap.projects || []).map((p) => ({
     id: p.id,
     name: p.name,
     url: p.url || "",
     color: p.color || "",
     path: LOOPBACK ? p.path || "" : "",
-  }));
+  })));
 }
 
 function boardPayload(entry) {
@@ -396,6 +398,21 @@ export function createConsoleServer() {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/console/library") {
+      try {
+        const snap = await ensureSnapshot();
+        const slim = (p, content) => ({ id: p.id, name: p.name, content: content || null,
+          issues: (p.issues || []).map((i) => ({ id: i.id, title: i.title, description: i.description || "", status: i.status })) });
+        send(res, 200, {
+          articles: loadArticles(),
+          projects: [slim({ id: GUIDE_ID, name: "Forge Guide" }, guideContent())].concat((snap.projects || []).map((p) => slim(p, p.content))),
+        });
+      } catch (err) {
+        send(res, 502, { error: err.message || "Library did not load." });
+      }
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/console/projects") {
       try {
         const snap = await ensureSnapshot();
@@ -410,6 +427,11 @@ export function createConsoleServer() {
       try {
         const snap = await ensureSnapshot();
         const id = url.searchParams.get("project") || "";
+        if (id === GUIDE_ID) {
+          const { data: config } = findForgeConfig();
+          send(res, 200, guideBoard(setupState(config, process.env, LOOPBACK), (snap.projects || []).length));
+          return;
+        }
         const entry = (snap.projects || []).find((p) => p.id === id);
         if (!entry) {
           send(res, 400, { error: "Pick a project." });
@@ -425,6 +447,10 @@ export function createConsoleServer() {
     if (req.method === "POST" && (url.pathname === "/api/console/issue" || url.pathname === "/api/linear-status")) {
       try {
         const body = await readBody(req);
+        if (String(body.id || "").startsWith("guide-") || body.project === GUIDE_ID) {
+          send(res, 400, { error: "The Forge Guide is read-only. Its checklist ticks itself off as you set things up." });
+          return;
+        }
         const result = await moveIssue(body);
         send(res, result.code, result.body);
       } catch (err) {

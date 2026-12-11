@@ -98,9 +98,9 @@ function tick() {
 }
 
 /* ---------- routing ---------- */
-function views() { return ["overview", "board", "flows"].concat(tabs().map((t) => t.id), ["changes", "projects"]); }
+function views() { return ["overview", "board", "flows", "library"].concat(tabs().map((t) => t.id), ["changes", "projects"]); }
 function renderNav() {
-  const items = [["overview", "Overview"], ["board", "Board"], ["flows", (C().flows && C().flows.label) || "Flows"]];
+  const items = [["overview", "Overview"], ["board", isGuide() ? "Checklist" : "Board"], ["flows", (C().flows && C().flows.label) || "Flows"], ["library", "Library"]];
   tabs().forEach((t) => items.push([t.id, t.label || t.id]));
   items.push(["changes", "Changes"], ["projects", "Projects"]);
   const n = changes().filter((i) => !isDone(i)).length;
@@ -122,7 +122,9 @@ async function loadProjects() {
   if (!projects.length) { S.view = "projects"; loadWelcome(); return; }
   const fromUrl = new URLSearchParams(location.search).get("p");
   let saved = null; try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
-  const pick = [fromUrl, saved].find((id) => projects.some((p) => p.id === id)) || (projects[0] && projects[0].id) || "";
+  // Start on your own first project; the Forge Guide when you don't have one yet.
+  const own = projects.find((p) => !p.guide);
+  const pick = [fromUrl, saved].find((id) => projects.some((p) => p.id === id)) || (own || projects[0] || {}).id || "";
   $("project").innerHTML = projects.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>").join("");
   if (pick) await selectProject(pick);
 }
@@ -156,6 +158,11 @@ function render() {
   renderNav(); renderSync();
   const main = $("main");
   if (S.view === "projects") { renderWelcome(main); return; }
+  if (S.view === "library") {
+    if (!S.lib) loadLibrary();
+    window.ForgeLibrary.render(main, { data: S.lib, projectId: S.projectId });
+    return;
+  }
   if (!S.board) { main.innerHTML = S.error ? '<div class="fc-banner bad">' + esc(S.error) + "</div>" : '<p class="fc-empty">Loading project…</p>'; return; }
   const banner = S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "";
   if (S.view === "overview") renderOverview(main, banner);
@@ -171,13 +178,21 @@ function render() {
 }
 function boardSource() {
   const src = (S.board && S.board.boardSource) || "linear";
-  return src === "local" ? "local" : "linear";
+  return src === "local" || src === "guide" ? src : "linear";
 }
 function boardLabel() {
-  return boardSource() === "local" ? "Local board" : "Linear";
+  return boardSource() === "guide" ? "Getting started" : boardSource() === "local" ? "Local board" : "Linear";
 }
 function isLocalBoard() {
-  return boardSource() === "local";
+  return boardSource() !== "linear";
+}
+function isGuide() { return S.projectId === "forge-guide"; }
+async function loadLibrary() {
+  if (S.libLoading) return;
+  S.libLoading = true;
+  try { S.lib = await api("/api/console/library"); } catch (e) { S.lib = { articles: [], projects: [], error: e.message }; }
+  S.libLoading = false;
+  if (S.view === "library") render();
 }
 function renderSync() {
   let c = "", msg;
@@ -468,9 +483,10 @@ function claudeCmd(p) {
   return /\\/.test(p) ? 'cd "' + p + '"; claude' : "cd '" + p.replace(/'/g, "'\\''") + "' && claude";
 }
 function renderWelcome(main) {
+  const own = S.projects.filter((p) => !p.guide);
   if (!S.welcome) { main.innerHTML = '<p class="fc-empty">Looking in your projects folder…</p>'; loadWelcome(); return; }
   const w = S.welcome;
-  const mine = S.projects.map((p) =>
+  const mine = own.map((p) =>
     '<article class="fc-card"><div class="ch"><h4>' + esc(p.name) + '</h4><span class="fc-tag st" style="color:var(--accent)">In Forge</span></div>' +
     (p.path ? '<p class="fc-path">' + esc(p.path) + "</p>" : "") +
     '<div class="fc-foot" style="gap:8px;flex-wrap:wrap">' +
@@ -484,13 +500,13 @@ function renderWelcome(main) {
     '<div class="fc-foot"><button class="fc-btn small go" data-act="add-project" data-path="' + esc(f.path) + '"' + (S.adding ? " disabled" : "") + ">" +
     (S.adding === f.path ? "Adding…" : f.reconnect ? "Reconnect" : "Add to Forge") + "</button></div></article>").join("");
   main.innerHTML =
-    '<div class="fc-panel fc-welcome"><h2>' + (S.projects.length ? "Your projects" : "Welcome to Forge") + "</h2>" +
-    "<p>" + (S.projects.length
+    '<div class="fc-panel fc-welcome"><h2>' + (own.length ? "Your projects" : "Welcome to Forge") + "</h2>" +
+    "<p>" + (own.length
       ? "Open a project in Cursor or Claude Code, or add another folder from your projects folder."
       : "Pick a folder below and press <b>Add to Forge</b>. Forge sets up its team, memory and rules there. Then open it in Cursor or Claude Code and start working.") + "</p>" +
     (w.projectsPath ? '<p class="fc-path">Projects folder: ' + esc(w.projectsPath) + "</p>" : "") + "</div>" +
     (w.error ? '<div class="fc-banner bad">' + esc(w.error) + "</div>" : "") +
-    (S.projects.length ? '<h3 class="fc-sec">In Forge</h3><div class="fc-cards">' + mine + "</div>" : "") +
+    (own.length ? '<h3 class="fc-sec">In Forge</h3><div class="fc-cards">' + mine + "</div>" : "") +
     '<h3 class="fc-sec">In your projects folder</h3>' +
     (!w.local ? '<p class="fc-empty">Adding projects only works on the computer that runs Forge.</p>'
       : !w.projectsPath ? '<p class="fc-empty">No projects folder set yet. Run <code>forge-first-run</code> to choose one.</p>'
@@ -511,6 +527,7 @@ async function addProject(dir) {
 
 /* ---------- Walkthrough, Add project, Connections (onboard.js) ---------- */
 async function reloadProjects(selectId) {
+  S.lib = null;
   const { projects } = await api("/api/console/projects");
   S.projects = projects;
   $("project").innerHTML = projects.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>").join("");
@@ -550,6 +567,11 @@ document.addEventListener("click", async (e) => {
   else if (a === "save-suggest") { const v = $("cText").value.trim(); if (!v) return $("cText").focus(); t.disabled = true; if (await sendChange(t.dataset.target, v)) closeSheet(); else t.disabled = false; }
   else if (a === "add-note") { const v = $("noteText").value.trim(); if (!v) return $("noteText").focus(); t.disabled = true; if (await sendChange("", v)) $("noteText").value = ""; t.disabled = false; }
   else if (a === "close") closeSheet();
+  else if (a === "lib") { window.ForgeLibrary.state[t.dataset.k] = t.dataset.v; render(); }
+  else if (a === "lib-try") { Object.assign(window.ForgeLibrary.state, { q: t.dataset.v, article: "" }); render(); }
+  else if (a === "lib-article") { window.ForgeLibrary.state.article = t.dataset.v; render(); }
+  else if (a === "lib-back") { window.ForgeLibrary.state.article = ""; render(); }
+  else if (a === "lib-open") { if (t.dataset.p !== S.projectId) await selectProject(t.dataset.p); location.hash = "#" + t.dataset.go; }
   else if (a === "add-project") { if (!S.adding) addProject(t.dataset.path); }
   else if (a === "pick") { location.hash = "#overview"; selectProject(t.dataset.id); }
   else if (a === "open-cursor") { try { await api("/api/console/open", { projectId: t.dataset.id }); toast("Opening in Cursor"); } catch (err) { toast(err.message); } }
@@ -557,9 +579,19 @@ document.addEventListener("click", async (e) => {
   else if (a === "refresh") { toast(isLocalBoard() ? "Refreshing local board" : "Refreshing from Linear"); loadBoard(); }
   else if (a === "theme") setTheme(theme() === "dark" ? "light" : "dark");
 });
-document.addEventListener("keydown", (e) => { if (mounted && e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", (e) => {
+  if (!mounted) return;
+  if (e.key === "Escape") closeSheet();
+  if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.act === "lib-article") { e.target.click(); }
+  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    e.preventDefault(); window.ForgeLibrary.state.article = "";
+    if (S.view !== "library") location.hash = "#library"; else render();
+    setTimeout(() => { const q = $("libq"); if (q) q.focus(); }, 30);
+  }
+});
 document.addEventListener("input", (e) => {
   const el = e.target;
+  if (mounted && el && el.id === "fc-libq") { Object.assign(window.ForgeLibrary.state, { q: el.value, article: "" }); render(); return; }
   if (mounted && el && el.dataset && el.dataset.tab && el.type === "search") { S.query[el.dataset.tab] = el.value.trim(); render(); }
 });
 document.addEventListener("change", (e) => { if (mounted && e.target && e.target.id === "fc-project") selectProject(e.target.value); });
