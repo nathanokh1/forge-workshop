@@ -175,22 +175,71 @@ if ($approver -and (Test-Path $myCharter)) {
     }
 }
 
-# --- Optional: GitHub sign-in --------------------------------------------------
+# --- Accounts -------------------------------------------------------------------
+# GitHub (recommended), Linear (optional), and an AI coding tool. Each can be skipped
+# and connected later from the Console: Connections.
 
 Write-Host ""
+Write-Host "Accounts" -ForegroundColor White
+Write-Host "  Forge connects to a few accounts. Skip any of them; you can connect later in the Console (Connections)." -ForegroundColor DarkGray
+
+# GitHub
+Write-Host ""
+Write-Host "  GitHub (recommended): agents open pull requests for you, and you can add projects from your repos." -ForegroundColor White
+if (-not (Get-Command gh -ErrorAction SilentlyContinue) -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    $ans = Read-Host "    Install the GitHub tool (gh)? It's how Forge signs in without copying tokens. [Y/n]"
+    if ($ans -notmatch "^[nN]") {
+        winget install --id GitHub.cli -e --source winget --accept-source-agreements --accept-package-agreements --silent
+        $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+    }
+}
 if (Get-Command gh -ErrorAction SilentlyContinue) {
     & gh auth status 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "[OK] GitHub: signed in" -ForegroundColor Green
+        Write-Host "    [OK] Signed in to GitHub" -ForegroundColor Green
     } else {
-        $ans = Read-Host "Sign in to GitHub now so agents can open pull requests? Opens your browser. [y/N]"
-        if ($ans -match "^[yY]") { & gh auth login --web --git-protocol https }
+        $ans = Read-Host "    Do you have a GitHub account? [y = sign in now / n = I need one / s = skip]"
+        if ($ans -match "^[yY]") {
+            Write-Host "    Your browser opens. Approve Forge there, then come back here." -ForegroundColor DarkGray
+            & gh auth login --web --git-protocol https
+        } elseif ($ans -match "^[nN]") {
+            Write-Host "    Opening github.com/signup. It's free. Sign in later from the Console: Connections, then Sign in." -ForegroundColor DarkGray
+            Start-Process "https://github.com/signup"
+        }
     }
     # GitHub token for the GitHub MCP comes from gh at shell start, never stored in a file.
     $ghLine = 'if (-not $env:GITHUB_TOKEN -and (Get-Command gh -ErrorAction SilentlyContinue)) { $env:GITHUB_TOKEN = (gh auth token 2>$null) }  # forge: github token from gh'
     if (-not (Select-String -Path $PROFILE -SimpleMatch "forge: github token from gh" -Quiet -ErrorAction SilentlyContinue)) {
         Add-Content -Path $PROFILE -Value $ghLine
     }
+} else {
+    Write-Host "    Skipped. Get the GitHub tool later from https://cli.github.com" -ForegroundColor DarkGray
+}
+
+# Linear
+Write-Host ""
+Write-Host "  Linear (optional): use it as your project board. Without it, each project has a simple local board." -ForegroundColor White
+if ((Get-ForgeConfig "linear.enabled") -eq "true") {
+    Write-Host "    [OK] Linear is on" -ForegroundColor Green
+} else {
+    $ans = Read-Host "    Do you already use Linear for planning? Most people can skip this. [y/N]"
+    if ($ans -match "^[yY]") {
+        Set-ForgeConfig "linear.enabled" "true"
+        & node (Join-Path $FORGE_DIR "forge-global\bin\forge-mcp.mjs") 2>$null
+        Write-Host "    [OK] Linear is on. Your agent signs you in the first time it uses Linear." -ForegroundColor Green
+    }
+}
+
+# AI coding tool
+Write-Host ""
+$tools = @()
+if (Get-Command cursor -ErrorAction SilentlyContinue) { $tools += "Cursor" }
+if (Get-Command claude -ErrorAction SilentlyContinue) { $tools += "Claude Code" }
+if ($tools.Count) {
+    Write-Host ("  [OK] AI coding tool found: " + ($tools -join ", ")) -ForegroundColor Green
+} else {
+    Write-Host "  AI coding tool: you'll work in Cursor (https://cursor.com) or Claude Code (https://claude.com/claude-code)." -ForegroundColor White
+    Write-Host "    Neither was found on this computer yet. Install one whenever you're ready; Forge is already set up for both." -ForegroundColor DarkGray
 }
 
 # --- Optional: keys for extras --------------------------------------------------
@@ -198,7 +247,7 @@ if (Get-Command gh -ErrorAction SilentlyContinue) {
 $anthropicKey = ""; $cursorKey = ""; $braveKey = ""
 if ($Reconfigure -or -not ($env:ANTHROPIC_API_KEY -or $env:CURSOR_API_KEY -or $env:BRAVE_API_KEY)) {
     Write-Host ""
-    Write-Host "Forge works without any keys. Keys only turn on extras (agents starting on their own, web search)." -ForegroundColor DarkGray
+    Write-Host "Forge works without any keys. Keys only turn on extras. You can also add them later in the Console: Connections, Keys." -ForegroundColor DarkGray
     $ans = Read-Host "Add optional keys now? [y/N]"
     if ($ans -match "^[yY]") {
         $cursorKey = Ask-Value -Label "Cursor API key" -Description "Lets Forge start Cursor agents on its own." -HowToGet "cursor.com/settings, API Keys" -CurrentValue $env:CURSOR_API_KEY -Secret -Optional

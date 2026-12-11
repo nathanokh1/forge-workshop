@@ -32,6 +32,7 @@ irm https://raw.githubusercontent.com/nathanokh1/forge-workshop/main/forge-globa
 ```
 
 **Needs:** Git, Python 3.10+, Node.js 18+, and Cursor, Claude Code or another `AGENTS.md` agent.
+**Accounts:** GitHub (free, recommended) and Linear (optional). The wizard walks you through both; see [QUICKSTART](QUICKSTART.md#accounts-youll-want).
 The installer gets Git, Python and Node.js if they're missing (asking first), installs Forge to
 `~/.forge`, starts agentmemory in the background, asks your name and projects
 folder, and opens the Console so you can add your first project.

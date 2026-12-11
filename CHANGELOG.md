@@ -2,6 +2,21 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.5 (2026-12-11)
+
+### In plain words
+
+- The Console now has a Forge Guide: 20 short articles on setting up, how Forge works and AI basics, plus diagrams and a glossary of AI words.
+- A new Library room searches everything, the Guide and all your projects, in plain words.
+- Setup now walks you through your accounts: it signs you in to GitHub or helps you make an account, and asks about Linear only if you use it.
+
+### Details
+
+- **Forge Guide:** a built-in, read-only project listed first in the Console. Its Checklist ticks itself off as you set up (Forge installed, GitHub signed in, first project added). Flows has 5 diagrams, Features lists what Forge does, and the Glossary has 43 AI and Forge terms. Content lives in `forge-global/guide` and updates with releases.
+- **Library:** a room in every project. Browse the Guide's articles by section, read them in the Console, or search the Guide and all your projects with typo and synonym help. Press `/` to search.
+- **Accounts:** the setup wizard has an Accounts step for GitHub (sign in, or open the free sign-up page), Linear (optional) and your AI coding tool. On Windows it offers to install the GitHub tool. The walkthrough has a matching "Connect your accounts" step, and QUICKSTART lists the accounts you'll want.
+- The Console starts on your own first project; the Forge Guide when you have none yet.
+
 ## v0.1.4 (2026-12-11)
 
 ### In plain words

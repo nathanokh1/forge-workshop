@@ -77,7 +77,23 @@
         "Forge gives your coding agent a team, a memory and safety rules in every project. This Console is where you see all of it. It runs only on this computer.") +
         '<ol class="fo-steps"><li><b>Add a project.</b> Forge sets up its rules, agent roles and memory there.</li>' +
         "<li><b>Work like you always do</b> in Cursor or Claude Code. Forge is already in the project.</li>" +
-        "<li><b>Come back here</b> to see where every project stands.</li></ol>",
+        "<li><b>Come back here</b> to see where every project stands.</li></ol>" +
+        '<p class="fo-note">New to AI coding? The <b>Forge Guide</b> project has short articles on setup, how Forge works, and AI basics. Open its <b>Library</b> any time.</p>',
+      () => {
+        const st = UI.st || {}, gh = st.github || {}, li = st.linear || {};
+        if (!UI.st) return head("Connect your accounts") + '<p class="fc-empty">Checking…</p>';
+        const row2 = (name, on, text, right) => '<div class="fo-row"><div><b>' + name + '</b> <span class="fo-pill ' + (on ? "on" : "") + '">' + (on ? "Connected" : "Not yet") + "</span><small>" + text + '</small></div><div class="fo-btns">' + right + "</div></div>";
+        return head("Connect your accounts", "Forge works best with GitHub. Linear is optional. Skip anything; it's all in <b>Connections</b> later.") +
+          (UI.msg ? '<div class="fc-banner">' + esc(UI.msg) + "</div>" : "") +
+          '<div class="fo-list flat">' +
+          row2("GitHub", gh.signedIn, gh.signedIn ? "Signed in" + (gh.user ? " as " + esc(gh.user) : "") + "." : "Recommended and free. Agents open pull requests, and you can add projects from your repos.",
+            gh.signedIn ? "" : (gh.installed && st.local ? btn("Sign in", "gh-login", "", "small go") + btn("I signed in", "recheck", "", "small") : "") + '<a class="fc-btn small" href="https://github.com/signup" target="_blank" rel="noopener noreferrer">Sign up</a>') +
+          row2("Linear", li.enabled, li.enabled ? "On. Your agent signs in the first time it uses Linear." : "Optional. Only if you already plan your work in Linear.",
+            li.enabled || !st.local ? "" : btn("Turn on", "linear", ' data-v="1"', "small") + '<a class="fc-btn small" href="https://linear.app" target="_blank" rel="noopener noreferrer">Sign up</a>') +
+          '<div class="fo-row"><div><b>AI coding tool</b><small>Where you work with the agent. Forge is set up for both.</small></div><div class="fo-btns">' +
+          '<a class="fc-btn small" href="https://cursor.com" target="_blank" rel="noopener noreferrer">Get Cursor</a><a class="fc-btn small" href="https://claude.com/claude-code" target="_blank" rel="noopener noreferrer">Get Claude Code</a></div></div>' +
+          "</div>";
+      },
       () => head("Add your first project", "Pick where it comes from. You can always add more with <b>+ Add project</b>.") + choiceCards(),
       () => {
         const p = ((UI.st || {}).projects || [])[0];

@@ -106,6 +106,7 @@ export function setupState(config, env = process.env, local = true) {
   return {
     local,
     projectsPath: root,
+    projects: (config.projects || []).map((p) => ({ id: p.id || path.basename(p.path || ""), name: p.name || p.id || path.basename(p.path || ""), path: local ? p.path : "" })),
     folders,
     github: local ? githubStatus() : { installed: false, signedIn: false, user: "" },
     linear: { enabled: !!(config.linear && config.linear.enabled) },
