@@ -58,6 +58,9 @@ for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile"; do
   ok "Removed Forge from $rc (backup: $rc.before-forge-uninstall)"
 done
 
+# 3b. Mac app
+if [ -d "$HOME/Applications/Forge Console.app" ]; then rm -rf "$HOME/Applications/Forge Console.app"; ok "Removed the Forge Console app"; fi
+
 # 4. Claude Code skill (a link into Forge; removing the link never touches Forge's copy)
 SKILL="$HOME/.claude/skills/forge-projects"
 if [ -L "$SKILL" ]; then rm "$SKILL"; ok "Removed the forge-projects skill from Claude Code"; fi

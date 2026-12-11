@@ -252,3 +252,18 @@ test("Forge Guide: articles, diagrams, glossary, and a library that finds them",
   assert.ok(L.md("| a | b |\n|---|---|\n| 1 | 2 |").includes("<table"), "tables render");
   assert.ok(!L.md("[x](javascript:alert(1))").includes("href"), "only https links");
 });
+
+test("restart needs the Console header; mac app script is valid bash", async () => {
+  const { execFileSync } = await import("node:child_process");
+  execFileSync("bash", ["-n", path.resolve(HERE, "..", "scripts", "forge-mac-app.sh")]);
+  const { base, projects } = sandbox();
+  const forgeDir = path.join(base, "fc"); fs.mkdirSync(forgeDir);
+  fs.writeFileSync(path.join(forgeDir, "config.json"), JSON.stringify({ projectsPath: projects }));
+  const env = { ...process.env, HOME: base, FORGE_CONFIG: path.join(forgeDir, "config.json"), FORGE_CONSOLE_SNAPSHOT: path.join(base, "s.json") };
+  delete env.FORGE_DIR;
+  const { child, port } = await startServer(env);
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/console/restart`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    assert.equal(r.status, 403);
+  } finally { child.kill(); }
+});

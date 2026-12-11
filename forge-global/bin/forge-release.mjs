@@ -119,7 +119,29 @@ export function applyUpdate() {
   const r = git(["checkout", "-q", tag]);
   if (!r.ok) return { ok: false, error: "The update didn't apply: " + (r.err.split("\n").pop() || "unknown error") };
   try { writeGlobalMcp(); } catch {}
+  ensureMacApp();
   return { ok: true, from, to: installedVersion() };
+}
+
+/** Macs that installed before the app existed get it on their next update. */
+function ensureMacApp() {
+  if (process.platform !== "darwin") return;
+  const app = path.join(process.env.HOME || "", "Applications", "Forge Console.app");
+  const script = path.join(FORGE_GLOBAL, "scripts", "forge-mac-app.sh");
+  if (!fs.existsSync(app) && fs.existsSync(script)) spawnSync("bash", [script], { stdio: "ignore", timeout: 30000 });
+}
+
+/** A running Console keeps its old code until it restarts, so ask it to. */
+async function restartConsole(say = console.log) {
+  const port = process.env.FORGE_CONSOLE_PORT || "8771";
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/console/restart`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Forge-Console": "1" }, body: "{}",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (r.ok) say("The Console restarted with the new version.");
+    else if (r.status === 404) say("Close the Console and open it again (forge-console) to see the new version.");
+  } catch { /* Console isn't running: nothing to do */ }
 }
 
 async function update({ yes = false, quiet = false } = {}) {
@@ -143,6 +165,7 @@ async function update({ yes = false, quiet = false } = {}) {
     const r = git(["merge", "--ff-only", "-q", "origin/main"]);
     if (r.ok) { try { writeGlobalMcp(); } catch {} }
     console.log(r.ok ? "Forge updated to the newest main." : r.err);
+    if (r.ok) await restartConsole(say);
     return r.ok ? 0 : 1;
   }
 
@@ -158,6 +181,8 @@ async function update({ yes = false, quiet = false } = {}) {
   if (!r.ok) { console.log(r.err); return 1; }
   try { writeGlobalMcp(); } catch {}
   console.log(`Forge updated to ${tag}. Every project picks it up right away.`);
+  ensureMacApp();
+  await restartConsole(say);
   return 0;
 }
 

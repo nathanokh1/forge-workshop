@@ -1,0 +1,36 @@
+# Tags a release automatically when VERSION changes on main, after the tests pass.
+# Nobody runs a tag command by hand: bump VERSION, add a CHANGELOG entry, merge.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tests
+        run: node --test forge-global/test/*.test.mjs forge-global/orchestrator/test/*.mjs
+      - name: Tag the version
+        run: |
+          V="v$(tr -d '[:space:]' < VERSION)"
+          if git rev-parse -q --verify "refs/tags/$V" >/dev/null; then
+            echo "$V is already tagged"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$V" -m "Forge $V"
+          git push origin "$V"
+          echo "Tagged $V"
