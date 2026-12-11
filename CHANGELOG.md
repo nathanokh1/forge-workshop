@@ -8,6 +8,8 @@ Forge moves in tagged releases. `forge-update` shows what's new and asks before 
 - **Mac / Linux installer:** installs only the tools that are missing, and never upgrades ones you already have. Before, it ran a full `brew install` of git, python, node, gh and pipx, which upgraded everything and could build for a long time on Intel Macs.
 - **GitHub tool (gh)** is its own optional question.
 - **Memory** installs into its own Python environment (`~/.local/share/forge/memory`), so pipx isn't needed.
+- **Memory** looks for Python 3.10 or newer (macOS's built-in python3 is too old) and says how to get one, instead of a wall of pip errors.
+- **Mac:** Forge's commands go in the file your login shell reads (`~/.zshrc` on most Macs). Before, they went to `~/.bashrc`, which zsh never reads.
 
 ## v0.1.1 (2026-12-11)
 
