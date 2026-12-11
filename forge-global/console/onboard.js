@@ -197,13 +197,31 @@
           : '<button type="button" class="fo-switch' + (t.on ? " on" : "") + '" role="switch" aria-checked="' + t.on + '" aria-label="' + esc(t.label) + '" data-fo-act="tool" data-v="' + esc(t.name) + '"' + (UI.busy ? " disabled" : "") + "><i></i></button>";
         return '<div class="fo-row' + (ask ? " ask" : "") + '"><div><b>' + esc(t.label) + "</b>" + (t.power ? ' <span class="fc-tag st fo-power">powerful</span>' : "") +
           "<small>" + esc(t.about) + "</small>" +
+          (t.on && (st.keys || []).some((k) => k.needed && k.neededFor.indexOf(t.label) === 0) ? '<small class="fo-warn">On, but its key isn\'t set yet. See Keys below.</small>' : "") +
           (ask ? '<div class="fo-confirm">Turn this on for every project? ' + btn("Turn on", "tool-yes", ' data-v="' + esc(t.name) + '"', "small go") + btn("Cancel", "tool-no", "", "small") + "</div>" : "") +
           '</div><div class="fo-btns">' + sw + "</div></div>";
       }).join("") + "</div>" +
-      '<h4 class="fo-h">API keys (optional)</h4><p class="fo-note">Only needed for agents that start on their own. Keys never go in this page. Set them in a terminal:</p>' +
-      '<div class="fo-code"><code>' + esc(st.keysCommand || "forge-first-run") + "</code>" + btn("Copy", "copy", ' data-text="' + esc(st.keysCommand || "forge-first-run") + '"', "small") + "</div>" +
+      keysSection(st) +
       actions(btn("Close", "close", "", "go"));
     return html;
+  }
+
+  function keysSection(st) {
+    const keys = st.keys || [];
+    if (!keys.length) return "";
+    const anyNeeded = keys.some((k) => k.needed);
+    return '<h4 class="fo-h">Keys</h4>' +
+      '<p class="fo-note" style="margin-top:0">' + (anyNeeded ? "A tool you turned on needs a key." : "Most people need none. Each key only turns on the extra it's listed with.") +
+      " Keys are typed into a small window that opens, never into this page, and they stay on this computer.</p>" +
+      '<div class="fo-list flat">' + keys.map((k) =>
+        '<div class="fo-row' + (k.needed ? " ask" : "") + '"><div><b>' + esc(k.label) + '</b> <span class="fo-pill ' + (k.set ? "on" : "") + '">' + (k.set ? "Set" : "Not set") + "</span>" +
+        (k.needed ? ' <span class="fc-tag st fo-power">needed</span>' : "") +
+        "<small>For: " + esc(k.neededFor) + "." + (k.note ? " " + esc(k.note) : "") + "</small></div>" +
+        '<div class="fo-btns">' +
+        '<a class="fc-btn small" href="' + esc(k.getUrl) + '" target="_blank" rel="noopener noreferrer">Get a key</a>' +
+        (st.local ? btn(k.set ? "Change" : "Add key", "key", ' data-v="' + esc(k.name) + '"', "small" + (k.set ? "" : " go")) : "") +
+        "</div></div>").join("") + "</div>" +
+      (st.local ? '<div class="actions" style="margin-top:8px;justify-content:flex-start">' + btn("Refresh", "recheck", "", "small ghost") + "</div>" : "");
   }
 
   function claudeCmd(p) {
@@ -228,11 +246,15 @@
       UI.choice = v; UI.msg = ""; if (v === "github") UI.repos = null; return paint();
     }
     if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (e) { toast(t.dataset.text); } return; }
-    if (a === "recheck") { await refresh(); UI.repos = null; return paint(); }
+    if (a === "recheck") { UI.msg = ""; await refresh(); UI.repos = null; return paint(); }
     if (a === "open") { close(); return API().openBoard(t.dataset.id); }
     if (a === "cursor") { try { await API().openInCursor(t.dataset.id); toast("Opening in Cursor"); } catch (e) { toast(e.message); } return; }
     if (a === "gh-login") {
       try { const r = await API().githubLogin(); UI.msg = r.message || "Finish signing in, then press I signed in."; } catch (e) { UI.msg = e.message; }
+      return paint();
+    }
+    if (a === "key") {
+      try { const r = await API().addKey(v); UI.msg = r.message || ""; } catch (e) { UI.msg = e.message; }
       return paint();
     }
     if (a === "linear") {
@@ -260,7 +282,8 @@
   }
   async function setTool(name, on) {
     UI.busy = name; paint();
-    try { await API().setTool(name, on); await refresh(); toast((on ? "Turned on: " : "Turned off: ") + name); } catch (e) { toast(e.message); }
+    const t = ((UI.st || {}).tools || []).find((x) => x.name === name);
+    try { await API().setTool(name, on); await refresh(); toast((on ? "Turned on: " : "Turned off: ") + (t ? t.label : name)); } catch (e) { toast(e.message); }
     UI.busy = ""; paint();
   }
 

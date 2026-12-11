@@ -9,6 +9,7 @@ import { spawn, spawnSync } from "child_process";
 import { listCandidates, projectsRoot, runForgeInit } from "./projects.mjs";
 import { listServers, setServer, writeGlobalMcp } from "../../bin/forge-mcp.mjs";
 import { configPath, setValue } from "../../bin/forge-config.mjs";
+import { keyStatus, openTerminal } from "./keys.mjs";
 
 const WIN = process.platform === "win32";
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -81,20 +82,9 @@ export async function cloneRepo(repo, config, env = process.env) {
 /** Open a terminal window that signs in to GitHub through the browser. */
 export function githubLogin() {
   const cmd = "gh auth login --web --git-protocol https";
-  try {
-    if (WIN) {
-      spawn("cmd.exe", ["/d", "/c", "start", "\"Forge: GitHub sign-in\"", "powershell.exe", "-NoExit", "-Command", cmd],
-        { detached: true, stdio: "ignore", windowsHide: false, windowsVerbatimArguments: true }).unref();
-    } else if (process.platform === "darwin") {
-      spawn("osascript", ["-e", 'tell application "Terminal" to do script "' + cmd + '"', "-e", 'tell application "Terminal" to activate'],
-        { detached: true, stdio: "ignore" }).unref();
-    } else {
-      return { ok: false, message: "Open a terminal and run: " + cmd + ". Then press I signed in." };
-    }
-  } catch {
-    return { ok: false, message: "Open a terminal and run: " + cmd + ". Then press I signed in." };
-  }
-  return { ok: true, message: "A terminal window opened. Finish signing in there, then press I signed in." };
+  const r = openTerminal(["powershell.exe", "-NoExit", "-Command", cmd], cmd, "Forge: GitHub sign-in");
+  return r.ok ? { ok: true, message: "A terminal window opened. Finish signing in there, then press I signed in." }
+    : { ok: false, message: r.message + ". Then press I signed in." };
 }
 
 export function setLinear(on) {
@@ -118,6 +108,7 @@ export function setupState(config, env = process.env, local = true) {
     github: local ? githubStatus() : { installed: false, signedIn: false, user: "" },
     linear: { enabled: !!(config.linear && config.linear.enabled) },
     tools: listServers(config).filter((t) => t.name !== "linear"),
+    keys: local ? keyStatus(listServers(config).filter((t) => t.on).map((t) => t.name), env) : [],
     keysCommand: WIN ? "forge-first-run -Reconfigure" : "bash ~/.forge/forge-global/scripts/forge-first-run.sh --reconfigure",
   };
 }
