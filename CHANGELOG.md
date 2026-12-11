@@ -9,6 +9,7 @@ Forge moves in tagged releases. `forge-update` shows what's new and asks before 
 - **GitHub tool (gh)** is its own optional question.
 - **Memory** installs into its own Python environment (`~/.local/share/forge/memory`), so pipx isn't needed.
 - **Memory** looks for Python 3.10 or newer (macOS's built-in python3 is too old) and says how to get one, instead of a wall of pip errors.
+- **Uninstall:** `forge-uninstall` on Mac, Linux and Windows. Removes Forge's commands, service and shortcuts; moves the install aside; keeps projects, memories and keys.
 - **Requirements checked:** the installer now checks for Python 3.10+ and Node.js 18+ (not just that they exist) and offers to install them, on Mac, Linux and Windows. QUICKSTART lists what you need.
 - **Mac:** Forge's commands go in the file your login shell reads (`~/.zshrc` on most Macs). Before, they went to `~/.bashrc`, which zsh never reads.
 
