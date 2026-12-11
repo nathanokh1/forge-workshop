@@ -267,3 +267,23 @@ test("restart needs the Console header; mac app script is valid bash", async () 
     assert.equal(r.status, 403);
   } finally { child.kill(); }
 });
+
+test("Library has the Glossary: terms A to Z from every project", async () => {
+  globalThis.window = {};
+  new Function("window", fs.readFileSync(path.resolve(HERE, "..", "console", "library.js"), "utf8"))(globalThis.window);
+  const L = globalThis.window.ForgeLibrary;
+  const { guideContent, loadArticles } = await import("../console/lib/guide.mjs");
+  const mine = { id: "app", name: "My App", content: { tabs: [{ id: "glossary", kind: "glossary", terms: [{ name: "Zebra mode", kind: "Concept", text: "A dark theme." }] }] }, issues: [] };
+  const data = { articles: loadArticles(), projects: [{ id: "forge-guide", name: "Forge Guide", content: guideContent(), issues: [] }, mine] };
+  const main = { innerHTML: "" };
+  globalThis.document = { activeElement: null, getElementById: () => null };
+  Object.assign(L.state, { view: "glossary", gscope: "all", q: "", article: "" });
+  L.render(main, { data, projectId: "app" });
+  assert.ok(main.innerHTML.includes('id="term-mcp"') && main.innerHTML.includes("Zebra mode"), "guide and project terms together");
+  assert.ok(main.innerHTML.indexOf("Zebra mode") > main.innerHTML.indexOf('id="term-mcp"'), "sorted A to Z");
+  L.state.gscope = "this"; L.render(main, { data, projectId: "app" });
+  assert.ok(main.innerHTML.includes("Zebra mode") && !main.innerHTML.includes('id="term-mcp"'), "this project only");
+  const hit = L.search("mcp server", data, {}).find((r) => r.e.type === "Term");
+  assert.ok(hit, "terms still searchable");
+  delete globalThis.document;
+});
