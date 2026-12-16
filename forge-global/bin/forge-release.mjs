@@ -127,6 +127,7 @@ export function applyUpdate() {
 /** Every update puts back the way to open the Console: the Mac app, or the Windows icons. */
 function ensureLaunchers() {
   ensureMacApp();
+  ensureLinuxTray();
   ensureWindowsShortcuts();
 }
 
@@ -141,12 +142,22 @@ function ensureWindowsShortcuts() {
   spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-InstallShortcut", "-NoBrowser"], { stdio: "ignore", timeout: 30000, windowsHide: true });
 }
 
-/** Macs that installed before the app existed get it on their next update. */
+/**
+ * Mac: rebuild Forge Console.app on every update (it only recompiles the menu bar item
+ * when its source changed) and put the menu bar item up.
+ */
 function ensureMacApp() {
   if (process.platform !== "darwin") return;
-  const app = path.join(process.env.HOME || "", "Applications", "Forge Console.app");
   const script = path.join(FORGE_GLOBAL, "scripts", "forge-mac-app.sh");
-  if (!fs.existsSync(app) && fs.existsSync(script)) spawnSync("bash", [script], { stdio: "ignore", timeout: 30000 });
+  if (fs.existsSync(script)) spawnSync("bash", [script, "--start"], { stdio: "ignore", timeout: 180000, env: { ...process.env, FORGE_DIR } });
+}
+
+/** Linux desktops: refresh the app-menu entry and put the tray icon up. Servers are skipped. */
+function ensureLinuxTray() {
+  if (process.platform !== "linux") return;
+  if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return;
+  const script = path.join(FORGE_GLOBAL, "scripts", "linux", "forge-linux-app.sh");
+  if (fs.existsSync(script)) spawnSync("bash", [script, "--start"], { stdio: "ignore", timeout: 30000, env: { ...process.env, FORGE_DIR } });
 }
 
 /** A running Console keeps its old code until it restarts, so ask it to. */

@@ -2,6 +2,20 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.15 (2026-12-16)
+
+### In plain words
+
+- On a Mac, Forge now lives in the menu bar, with the same menu as the Windows tray icon: open the Console, pause background checks, start, stop or restart the Console, quit, and Settings to start Forge when you log in. The icon appears after you update; if it doesn't, open the Forge Console app from Launchpad or Spotlight. It's built on your Mac the first time, which needs Apple's free developer tools; if they're missing, the app works as before.
+- On a Linux desktop, "Forge Console" in your apps menu starts a tray icon with the same menu.
+- The Console never opens a Terminal window on a Mac or Linux; it always runs in the background.
+
+### Details
+
+- New `scripts/mac/ForgeMenu.swift`, compiled by `forge-mac-app.sh` with swiftc (only when it changed). Every update rebuilds the app and puts the menu bar item up. Settings: `~/Library/Application Support/Forge/tray.json`; log-in item: `~/Library/LaunchAgents/com.forge.menu.plist`.
+- New `scripts/linux/forge-tray.py`, `forge-tray.sh` and `forge-linux-app.sh`. Without tray support it starts the Console on its own. Updates refresh it on desktops only, never on servers.
+- forge-uninstall removes the menu bar item, the tray icon and their log-in items.
+
 ## v0.1.14 (2026-12-16)
 
 ### In plain words

@@ -80,6 +80,8 @@ forge-console -RemoveAutostart
 
 On Windows, the Forge icon on the Desktop and Start Menu starts a **tray icon** that keeps the Console running in the background with no terminal windows. Right-click it to open the Console, pause background checks (update checks and the library sync), start, stop or restart the Console, quit, or open Settings to turn "Start Forge when Windows starts" on or off. `forge-console -InstallAutostart` turns on the same setting.
 
+On a Mac, the Forge Console app (Launchpad, Spotlight, Dock) lives in the **menu bar** with the same menu; its Settings turn "Start Forge when you log in" on or off. It's built on your Mac with the Xcode Command Line Tools (`xcode-select --install`); without them the app opens the Console with no menu bar item. On a Linux desktop, "Forge Console" in the apps menu starts a **tray icon** with the same menu (needs `python3-gi` and `gir1.2-ayatanaappindicator3-0.1`; GNOME also needs the AppIndicator extension).
+
 ```bash
 forge-console
 forge-console --background
