@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const GLOBAL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,6 +38,18 @@ test("tray scripts exist and stay plain ASCII (Windows PowerShell 5.1 reads them
   }
   const tray = fs.readFileSync(path.join(GLOBAL, "scripts/windows/forge-tray.ps1"), "utf8");
   for (const route of ["/api/console/status", "/api/console/pause", "/api/console/stop"]) assert.ok(tray.includes(route), route);
+});
+
+test("Mac menu bar and Linux tray use the same Console routes, and their scripts parse", () => {
+  const swift = fs.readFileSync(path.join(GLOBAL, "scripts/mac/ForgeMenu.swift"), "utf8");
+  const py = fs.readFileSync(path.join(GLOBAL, "scripts/linux/forge-tray.py"), "utf8");
+  for (const route of ["/api/console/status", "/api/console/pause", "/api/console/stop"]) {
+    assert.ok(swift.includes(route), "swift " + route);
+    assert.ok(py.includes(route), "python " + route);
+  }
+  for (const f of ["scripts/forge-mac-app.sh", "scripts/linux/forge-tray.sh", "scripts/linux/forge-linux-app.sh"]) execFileSync("bash", ["-n", path.join(GLOBAL, f)]);
+  try { execFileSync("python3", ["-c", "import ast,sys; ast.parse(open(sys.argv[1]).read())", path.join(GLOBAL, "scripts/linux/forge-tray.py")]); }
+  catch (e) { if (e.code !== "ENOENT") throw e; }
 });
 
 test("server: status, pause and stop for the tray", { skip: process.platform === "win32" }, async () => {

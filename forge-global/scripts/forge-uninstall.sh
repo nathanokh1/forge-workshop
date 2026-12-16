@@ -26,6 +26,8 @@ fi
 ok() { echo "  ✓ $1"; }
 
 # 1. Console
+pkill -f "Forge Console.app/Contents/MacOS/forge-menu" 2>/dev/null && ok "Closed the Forge menu bar item"
+pkill -f "forge-global/scripts/linux/forge-tray.py" 2>/dev/null && ok "Closed the Forge tray icon"
 pkill -f "forge-global/console/server.mjs" 2>/dev/null && ok "Stopped the Console"
 
 # 2. Memory background service (the memory program and your memories stay)
@@ -60,6 +62,10 @@ done
 
 # 3b. Mac app
 if [ -d "$HOME/Applications/Forge Console.app" ]; then rm -rf "$HOME/Applications/Forge Console.app"; ok "Removed the Forge Console app"; fi
+if [ -f "$HOME/Library/LaunchAgents/com.forge.menu.plist" ]; then rm -f "$HOME/Library/LaunchAgents/com.forge.menu.plist"; ok "Forge no longer starts when you log in"; fi
+for f in "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/forge.desktop" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/forge-console.desktop"; do
+  if [ -f "$f" ]; then rm -f "$f"; ok "Removed $f"; fi
+done
 
 # 4. Claude Code skill (a link into Forge; removing the link never touches Forge's copy)
 SKILL="$HOME/.claude/skills/forge-projects"

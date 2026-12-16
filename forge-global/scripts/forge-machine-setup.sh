@@ -203,7 +203,12 @@ if [ -d "$FORGE_DIR/forge-global/skills/forge-projects" ] && [ ! -e "$HOME/.clau
 fi
 
 # Mac: a Forge Console app in ~/Applications (Launchpad, Spotlight, Dock).
+# It also puts Forge in the menu bar (pause, start, stop, start at login).
 if [ "$OS" = "macos" ]; then bash "$FORGE_DIR/forge-global/scripts/forge-mac-app.sh" || true; fi
+# Linux desktops: a Forge Console entry in the apps menu, and a tray icon where supported.
+if [ "$OS" != "macos" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+  bash "$FORGE_DIR/forge-global/scripts/linux/forge-linux-app.sh" || true
+fi
 
 echo "✓ Forge machine setup complete"
 echo ""
