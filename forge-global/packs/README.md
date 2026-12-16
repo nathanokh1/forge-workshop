@@ -35,13 +35,14 @@ Then restart Cursor. The agent team activates automatically.
 
 ## Available packs
 
-### Tech (7 packs)
+### Tech (8 packs)
 | Pack | What it does |
 |------|-------------|
 | `tech/web-app` | Full-stack with Next.js, TypeScript, Tailwind, Vercel |
 | `tech/ai-app` | LLM apps, RAG pipelines, evals, vector databases |
 | `tech/portfolio-site` | Static personal/portfolio site with Cloudinary |
 | `tech/mobile-app` | React Native + Expo or Flutter |
+| `tech/android-native` | Native Android in Kotlin + Google Play, incl. shared Swift cores |
 | `tech/data-engineer` | ETL pipelines, warehouses, dbt, Airflow |
 | `tech/devops` | CI/CD, Docker, Kubernetes, Terraform |
 | `tech/open` | Blank-slate — you define the stack |

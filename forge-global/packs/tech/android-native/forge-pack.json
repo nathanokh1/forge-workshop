@@ -1,0 +1,19 @@
+{
+  "name": "android-native",
+  "domain": "tech",
+  "version": "1.0.0",
+  "description": "Native Android apps and games in Kotlin (Jetpack Compose, Gradle, NDK), including Android shells around a shared Swift core built with the Swift SDK for Android. Ships through Google Play.",
+  "lead_agent": "Android Engineer",
+  "team": ["Android Engineer", "Architect", "Code Reviewer"],
+  "mcps_required": ["github"],
+  "mcps_optional": ["filesystem"],
+  "skills": [
+    "android-build",
+    "play-release",
+    "error-recovery",
+    "verify-change",
+    "test-driven-development",
+    "documentation-update"
+  ],
+  "tags": ["android", "kotlin", "jetpack-compose", "gradle", "ndk", "swift-android", "google-play", "games"]
+}
