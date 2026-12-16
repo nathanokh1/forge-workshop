@@ -27,6 +27,8 @@ docs/eval-plan.md
 memory/map/doc-index.md
 
 # ── ALWAYS ───────────────────────────────────────────────────────────────────
+# Forge security ratings and findings stay on this computer
+.forge/security/
 .env
 .env.local
 .env*.local

@@ -27,6 +27,7 @@ import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
 import { CATEGORIES, readArtifacts } from "./lib/artifacts.mjs";
+import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FORGE_CONSOLE_PORT || 8771);
@@ -449,6 +450,45 @@ export function createConsoleServer() {
         send(res, 200, boardPayload(entry));
       } catch (err) {
         send(res, 502, { error: err.message || "Board did not load." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/console/security") {
+      try {
+        const id = url.searchParams.get("project") || "";
+        const library = readLibrary(libraryPath(findForgeConfig().path));
+        let ratings = {};
+        if (id !== GUIDE_ID) {
+          const snap = await ensureSnapshot();
+          const entry = (snap.projects || []).find((p) => p.id === id);
+          if (!entry) { send(res, 400, { error: "Pick a project." }); return; }
+          if (entry.path) ratings = readRatings(entry.path);
+        }
+        // Ratings change only from this computer; a hosted Console shows them read-only.
+        send(res, 200, { library, ratings, statuses: STATUSES, canRate: LOOPBACK && id !== GUIDE_ID });
+      } catch (err) {
+        send(res, 502, { error: err.message || "Security did not load." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && (url.pathname === "/api/console/security/rate" || url.pathname === "/api/console/security/roadmap")) {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const body = await readBody(req);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        const library = readLibrary(libraryPath(findForgeConfig().path));
+        const id = String(body.id || "");
+        const rating = url.pathname.endsWith("/rate")
+          ? setRating(entry.path, library, { id, status: String(body.status || ""), auditId: String(body.audit || "") })
+          : setRoadmap(entry.path, library, { id, item: String(body.item || ""), done: body.done === true });
+        send(res, 200, { ok: true, rating });
+      } catch (err) {
+        send(res, err instanceof SecurityError ? 409 : 400, { error: err.message || "Bad request." });
       }
       return;
     }
