@@ -20,7 +20,8 @@ const FORGE_GLOBAL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const FORGE_DIR = path.dirname(FORGE_GLOBAL);
 
 function git(args, opts = {}) {
-  const r = spawnSync("git", args, { cwd: FORGE_DIR, encoding: "utf8", timeout: opts.timeout || 60000 });
+  // windowsHide: without it, every git call flashes a terminal window on Windows.
+  const r = spawnSync("git", args, { cwd: FORGE_DIR, encoding: "utf8", timeout: opts.timeout || 60000, windowsHide: true });
   return { ok: r.status === 0, out: (r.stdout || "").trim(), err: (r.stderr || "").trim() };
 }
 

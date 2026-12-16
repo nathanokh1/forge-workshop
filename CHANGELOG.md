@@ -2,6 +2,21 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.14 (2026-12-16)
+
+### In plain words
+
+- No more terminal windows flashing on Windows. They came from Forge checking for updates in the background; those checks now run hidden.
+- Forge has a tray icon on Windows (next to the clock). Click it to open the Console. Right-click it to pause background checks, start, stop or restart the Console, quit Forge, or open Settings to choose whether Forge starts with Windows.
+- The Desktop and Start Menu icons now start the tray icon, which starts the Console. If Forge already started with Windows, it now starts the tray icon instead.
+
+### Details
+
+- `windowsHide: true` on every child process the Console, forge-release and forge-open start; a test checks it.
+- New `scripts/windows/forge-tray.ps1` and `forge-tray.vbs`. Tray settings live in `%LOCALAPPDATA%\Forge\tray.json`; autostart is the `Forge.lnk` shortcut in the Startup folder.
+- New Console routes for the tray: `GET /api/console/status`, `POST /api/console/pause`, `POST /api/console/stop`. While paused there are no update checks and no automatic library sync.
+- forge-uninstall closes the tray icon and removes its shortcut.
+
 ## v0.1.13 (2026-12-16)
 
 ### In plain words

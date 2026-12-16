@@ -25,7 +25,10 @@ if (-not $Yes) {
 function Done($m) { Write-Host "  [OK] $m" -ForegroundColor Green }
 function Note($m) { Write-Host "  [->] $m" -ForegroundColor Yellow }
 
-# 1. Console: stop it if it's running from this install
+# 1. Tray icon and Console: stop them if they're running from this install
+Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -and $_.CommandLine -like "*forge-tray.ps1*" } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; Done "Closed the Forge tray icon" }
 Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -and $_.CommandLine -like "*forge-global*console*server.mjs*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; Done "Stopped the Console" }
@@ -34,7 +37,8 @@ Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyC
 $lnks = @(
     (Join-Path ([Environment]::GetFolderPath("Desktop")) "Forge Console.lnk"),
     (Join-Path ([Environment]::GetFolderPath("StartMenu")) "Programs\Forge Console.lnk"),
-    (Join-Path ([Environment]::GetFolderPath("Startup")) "Forge Console.lnk")
+    (Join-Path ([Environment]::GetFolderPath("Startup")) "Forge Console.lnk"),
+    (Join-Path ([Environment]::GetFolderPath("Startup")) "Forge.lnk")
 )
 foreach ($l in $lnks) { if (Test-Path -LiteralPath $l) { Remove-Item -LiteralPath $l -Force; Done "Removed $l" } }
 

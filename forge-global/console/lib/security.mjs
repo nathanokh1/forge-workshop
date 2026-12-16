@@ -129,7 +129,7 @@ export function ensureSecurityIgnored(root) {
     fs.writeFileSync(file, text + (text && !text.endsWith("\n") ? nl : "") + "# Forge security ratings and findings stay on this computer" + nl + IGNORE_LINE + nl);
   }
   let tracked = "";
-  try { tracked = execFileSync("git", ["ls-files", "--", ".forge/security"], { cwd: root, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch {}
+  try { tracked = execFileSync("git", ["ls-files", "--", ".forge/security"], { cwd: root, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim(); } catch {}
   if (tracked) throw new SecurityError("Git already tracks " + tracked.split("\n")[0] + ". Remove .forge/security/ from git (git rm -r --cached .forge/security) before saving ratings.");
 }
 

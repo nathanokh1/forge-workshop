@@ -49,7 +49,7 @@ function fileKind(abs) {
 /** Files git already tracks under .forge/artifacts/ (to catch private items that leaked in). */
 function trackedFiles(projectRoot) {
   try {
-    const out = execFileSync("git", ["ls-files", "-z", "--", ARTIFACTS_DIR.split(path.sep).join("/")], { cwd: projectRoot, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
+    const out = execFileSync("git", ["ls-files", "-z", "--", ARTIFACTS_DIR.split(path.sep).join("/")], { cwd: projectRoot, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
     return new Set(out.split("\0").filter(Boolean).map((f) => f.replace(/^\.forge\/artifacts\//, "")));
   } catch { return null; }
 }

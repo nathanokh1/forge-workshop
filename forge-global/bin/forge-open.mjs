@@ -94,7 +94,7 @@ function openUrl(url) {
   const plat = process.platform;
   try {
     if (plat === "win32") {
-      spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref();
+      spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true }).unref();
     } else if (plat === "darwin") {
       spawn("open", [url], { detached: true, stdio: "ignore" }).unref();
     } else {

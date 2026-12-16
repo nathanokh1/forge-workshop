@@ -1,4 +1,4 @@
-# forge-console.ps1 — local Console on 127.0.0.1:8771 (and ::1 so localhost works)
+# forge-console.ps1: local Console on 127.0.0.1:8771 (and ::1 so localhost works)
 param(
     [switch]$Background,
     [switch]$NoBrowser,
@@ -23,6 +23,35 @@ $server = Join-Path $forgeGlobal "console\server.mjs"
 $snap = Join-Path $forgeGlobal "bin\forge-console-snapshot.mjs"
 $iconPath = Join-Path $forgeGlobal "console\icons\forge-console.ico"
 $thisScript = $MyInvocation.MyCommand.Path
+$trayVbs = Join-Path $scriptsWin "forge-tray.vbs"
+$startupDir = [Environment]::GetFolderPath("Startup")
+$trayStartupLnk = Join-Path $startupDir "Forge.lnk"
+$oldStartupLnk = Join-Path $startupDir "Forge Console.lnk"
+
+# The tray icon (forge-tray.ps1) runs the Console in the background with no windows.
+# Started through wscript so no terminal shows. -Open also opens the browser.
+function Start-ForgeTray {
+    param([switch]$Open, [switch]$AtLogon)
+    if (-not (Test-Path -LiteralPath $trayVbs)) { return }
+    $a = "`"$trayVbs`""
+    if ($Open) { $a += " -Open" }
+    if ($AtLogon) { $a += " -AtLogon" }
+    Start-Process -FilePath (Join-Path $env:SystemRoot "System32\wscript.exe") -ArgumentList $a | Out-Null
+}
+
+function New-ForgeTrayShortcut {
+    param([Parameter(Mandatory = $true)][string]$ShortcutPath, [string]$TrayArgs = "-Open", [string]$Icon = "")
+    New-Item -ItemType Directory -Force -Path (Split-Path $ShortcutPath -Parent) | Out-Null
+    $wsh = New-Object -ComObject WScript.Shell
+    $sc = $wsh.CreateShortcut($ShortcutPath)
+    $sc.TargetPath = Join-Path $env:SystemRoot "System32\wscript.exe"
+    $sc.Arguments = "`"$trayVbs`" $TrayArgs"
+    $sc.WorkingDirectory = $env:FORGE_DIR
+    $sc.Description = "Forge Console (local)"
+    if ($Icon -and (Test-Path -LiteralPath $Icon)) { $sc.IconLocation = "$Icon,0" }
+    $sc.Save()
+    return $ShortcutPath
+}
 
 function Resolve-ForgeNodeExe {
     $candidates = @(
@@ -100,31 +129,50 @@ if ($InstallShortcut) {
     $programs = Join-Path ([Environment]::GetFolderPath("StartMenu")) "Programs"
     $deskLnk = Join-Path $desktop "Forge Console.lnk"
     $startLnk = Join-Path $programs "Forge Console.lnk"
-    New-ForgeConsoleShortcut -ShortcutPath $deskLnk -TargetScript $thisScript -Icon $iconPath | Out-Null
-    New-ForgeConsoleShortcut -ShortcutPath $startLnk -TargetScript $thisScript -Icon $iconPath | Out-Null
+    if (Test-Path -LiteralPath $trayVbs) {
+        # Icons start the tray, which starts the Console and opens it.
+        New-ForgeTrayShortcut -ShortcutPath $deskLnk -Icon $iconPath | Out-Null
+        New-ForgeTrayShortcut -ShortcutPath $startLnk -Icon $iconPath | Out-Null
+        # The older autostart ran the Console without the tray: move it to the tray.
+        if (Test-Path -LiteralPath $oldStartupLnk) {
+            Remove-Item -LiteralPath $oldStartupLnk -Force
+            New-ForgeTrayShortcut -ShortcutPath $trayStartupLnk -TrayArgs "-AtLogon" -Icon $iconPath | Out-Null
+            Write-Host "[OK] Autostart now starts the Forge tray icon: $trayStartupLnk"
+        }
+        # Put the tray icon up now (no browser). It picks up a Console that's already running.
+        Start-ForgeTray
+    } else {
+        New-ForgeConsoleShortcut -ShortcutPath $deskLnk -TargetScript $thisScript -Icon $iconPath | Out-Null
+        New-ForgeConsoleShortcut -ShortcutPath $startLnk -TargetScript $thisScript -Icon $iconPath | Out-Null
+    }
     Write-Host "[OK] Desktop shortcut: $deskLnk"
     Write-Host "[OK] Start Menu shortcut: $startLnk"
     if (-not ($InstallAutostart -or $RemoveAutostart -or $Background)) { exit 0 }
 }
 
 if ($RemoveAutostart) {
-    $startup = [Environment]::GetFolderPath("Startup")
-    $lnk = Join-Path $startup "Forge Console.lnk"
-    if (Test-Path -LiteralPath $lnk) {
-        Remove-Item -LiteralPath $lnk -Force
-        Write-Host "[OK] Removed autostart: $lnk"
-    } else {
-        Write-Host "[OK] No autostart shortcut at $lnk"
+    $removed = $false
+    foreach ($lnk in @($oldStartupLnk, $trayStartupLnk)) {
+        if (Test-Path -LiteralPath $lnk) {
+            Remove-Item -LiteralPath $lnk -Force
+            Write-Host "[OK] Removed autostart: $lnk"
+            $removed = $true
+        }
     }
+    if (-not $removed) { Write-Host "[OK] Forge doesn't start with Windows" }
     if (-not ($InstallAutostart -or $Background -or $InstallShortcut)) { exit 0 }
 }
 
 if ($InstallAutostart) {
-    $startup = [Environment]::GetFolderPath("Startup")
-    $lnk = Join-Path $startup "Forge Console.lnk"
-    New-ForgeConsoleShortcut -ShortcutPath $lnk -TargetScript $thisScript -Icon $iconPath | Out-Null
-    Write-Host "[OK] Autostart shortcut: $lnk"
-    Write-Host "  (runs at logon with -Background; remove with: forge-console -RemoveAutostart)"
+    if (Test-Path -LiteralPath $trayVbs) {
+        if (Test-Path -LiteralPath $oldStartupLnk) { Remove-Item -LiteralPath $oldStartupLnk -Force }
+        New-ForgeTrayShortcut -ShortcutPath $trayStartupLnk -TrayArgs "-AtLogon" -Icon $iconPath | Out-Null
+        Write-Host "[OK] Autostart shortcut: $trayStartupLnk"
+        Write-Host "  (starts the Forge tray icon at sign-in; change it from the tray's Settings, or forge-console -RemoveAutostart)"
+    } else {
+        New-ForgeConsoleShortcut -ShortcutPath $oldStartupLnk -TargetScript $thisScript -Icon $iconPath | Out-Null
+        Write-Host "[OK] Autostart shortcut: $oldStartupLnk"
+    }
     if (-not $Background) { exit 0 }
 }
 
@@ -142,6 +190,7 @@ if (-not $nodeExe) {
 
 $portNum = [int]$port
 if (Test-ForgeConsoleUp -CheckUrl $url -HostName "127.0.0.1" -PortNum $portNum) {
+    if ($Background) { Start-ForgeTray }
     Write-Host "Forge Console already running at $url"
     Open-ForgeConsoleBrowser -OpenUrl $url
     exit 0
@@ -172,6 +221,7 @@ if ($Background) {
         Write-Host "[ERROR] Forge Console did not start on $url" -ForegroundColor Red
         exit 1
     }
+    Start-ForgeTray
     Write-Host "Forge Console -> $url (background PID $($proc.Id))"
     Write-Host "  Also try http://localhost:${port}/ (binds ::1 when available)"
     Open-ForgeConsoleBrowser -OpenUrl $url
