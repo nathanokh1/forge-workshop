@@ -190,7 +190,9 @@ test("hosted export ships the browser files and the Guide, nothing local", async
     assert.equal(r.version, hosted.version);
     assert.ok(hosted.articles.length > 0 && hosted.articles.every((a) => a.id && a.title && a.body));
     assert.ok(hosted.guide && hosted.guide.title);
-    assert.deepEqual(Object.keys(hosted).sort(), ["articles", "guide", "version"]);
+    assert.deepEqual(Object.keys(hosted).sort(), ["artifactCategories", "articles", "guide", "securityStatuses", "version"]);
+    assert.equal(hosted.artifactCategories.mockup.default, "png");
+    assert.deepEqual(hosted.securityStatuses, ["none", "high", "consider", "safe"]);
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }

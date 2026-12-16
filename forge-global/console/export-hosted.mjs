@@ -5,8 +5,9 @@
  *   node forge-global/console/export-hosted.mjs <out-dir>
  *
  * Writes console.js, library.js, console.css and hosted.json (Forge version, Guide
- * articles and Guide content) into <out-dir>. A website copies these files from a
- * Forge release and serves its own /api/console/* routes. Its /api/console/projects
+ * articles, Guide content, artifact categories and security statuses) into <out-dir>.
+ * A website copies these files from a Forge release and serves its own
+ * /api/console/* routes. Its /api/console/projects
  * answers { hosted: true, projects }, so the Console hides what only works on the
  * computer that runs Forge. Nothing local is exported: no config, ratings or keys.
  */
@@ -14,6 +15,8 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { guideContent, loadArticles } from "./lib/guide.mjs";
+import { CATEGORIES } from "./lib/artifacts.mjs";
+import { STATUSES } from "./lib/security.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const HOSTED_FILES = ["console.js", "library.js", "console.css"];
@@ -23,7 +26,7 @@ export function exportHosted(outDir) {
   for (const f of HOSTED_FILES) fs.copyFileSync(path.join(HERE, f), path.join(outDir, f));
   let version = "";
   try { version = fs.readFileSync(path.join(HERE, "..", "..", "VERSION"), "utf8").trim(); } catch {}
-  const hosted = { version, articles: loadArticles(), guide: guideContent() };
+  const hosted = { version, articles: loadArticles(), guide: guideContent(), artifactCategories: CATEGORIES, securityStatuses: STATUSES };
   fs.writeFileSync(path.join(outDir, "hosted.json"), JSON.stringify(hosted, null, 2) + "\n");
   return { version, files: HOSTED_FILES.concat("hosted.json") };
 }

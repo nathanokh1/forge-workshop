@@ -11,7 +11,7 @@ Forge moves in tagged releases. `forge-update` shows what's new and asks before 
 
 ### Details
 
-- **New:** `forge-global/console/export-hosted.mjs <dir>` writes the browser files plus `hosted.json` (version, Guide articles, Guide content) for a website copy.
+- **New:** `forge-global/console/export-hosted.mjs <dir>` writes the browser files plus `hosted.json` (version, Guide articles, Guide content, artifact categories, security statuses) for a website copy.
 - **Website mode:** when `/api/console/projects` answers `hosted: true`, the Console shows the website's address under Running on and says Security is read-only there.
 - **Styles:** `console.css` no longer carries page-level rules (moved into `index.html`) and uses the page's font variables when it has them, so a website can import it unchanged.
 
