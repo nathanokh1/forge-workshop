@@ -333,9 +333,9 @@ export function createConsoleServer() {
     }
 
     if (req.method === "GET" && url.pathname === "/api/console/update") {
-      // Asking GitHub is slow, so remember the answer for an hour unless asked fresh.
+      // Asking GitHub takes a moment, so remember the answer for 10 minutes unless asked fresh.
       const fresh = url.searchParams.get("fresh") === "1";
-      if (fresh || !updateCache || Date.now() - updateCache.at > 3600000) {
+      if (fresh || !updateCache || Date.now() - updateCache.at > 600000) {
         updateCache = { at: Date.now(), data: releaseStatus({ fetch: true }) };
       }
       send(res, 200, { ...updateCache.data, current: releaseStatus({ fetch: false }).current });

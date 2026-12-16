@@ -2,6 +2,16 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.10 (2026-12-16)
+
+### In plain words
+
+- The Update button shows up much sooner after a new release: within about 15 minutes, or right away when you come back to the Console tab.
+
+### Details
+
+- The Console asks GitHub for new releases every 15 minutes (was 6 hours) and again when the tab comes back into view after 5 minutes away. The server keeps GitHub's answer for 10 minutes (was an hour).
+
 ## v0.1.9 (2026-12-16)
 
 ### In plain words
