@@ -2,6 +2,19 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.9 (2026-12-16)
+
+### In plain words
+
+- The Console can now run as a copy on your own website and keep itself up to date. Each Forge release exports the Console's files, and the website picks them up.
+- On the website, Security is read-only: your threat ratings and findings never leave the computer that runs Forge.
+
+### Details
+
+- **New:** `forge-global/console/export-hosted.mjs <dir>` writes the browser files plus `hosted.json` (version, Guide articles, Guide content) for a website copy.
+- **Website mode:** when `/api/console/projects` answers `hosted: true`, the Console shows the website's address under Running on and says Security is read-only there.
+- **Styles:** `console.css` no longer carries page-level rules (moved into `index.html`) and uses the page's font variables when it has them, so a website can import it unchanged.
+
 ## v0.1.8 (2026-12-16)
 
 ### In plain words
