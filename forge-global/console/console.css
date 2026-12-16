@@ -1,11 +1,5 @@
-
-html, body {
-  margin: 0;
-  min-height: 100%;
-  background: #0a0a0c;
-}
-.fc { min-height: 100vh; }
-.fc-deck { top: 0 !important; }
+/* Forge Console styles. Shared as-is by the local Console and any copy
+   hosted on a website, so page-level rules live in index.html, not here. */
 .fc {
   --bg: #0a0a0c;
   --panel: #111114;
@@ -30,9 +24,9 @@ html, body {
   --st-completed: #97c459;
   --scrim: rgba(5, 5, 7, 0.72);
   --r: 4px;
-  --ui: 'DM Sans', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
-  --display: 'Cormorant Garamond', Georgia, serif;
+  --ui: var(--font-ui, 'DM Sans'), 'DM Sans', system-ui, sans-serif;
+  --mono: var(--font-mono, 'JetBrains Mono'), 'JetBrains Mono', ui-monospace, monospace;
+  --display: var(--font-display, 'Cormorant Garamond'), 'Cormorant Garamond', Georgia, serif;
   color-scheme: dark;
 }
 .fc[data-theme='light'] {

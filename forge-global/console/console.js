@@ -10,7 +10,7 @@ const THEME_KEY = "forgeConsole.theme";
 const S = {
   projects: [], projectId: "", board: null, loading: false, error: "", loadedAt: 0,
   view: "overview", phase: "all", filters: {}, query: {}, dragging: false, flowsFor: "",
-  welcome: null, adding: "",
+  welcome: null, adding: "", hosted: false,
 };
 let mounted = false, pollTimer = null, clockTimer = null, toastTimer = null, sortables = [];
 
@@ -95,7 +95,7 @@ function paintTitle() {
   $("pname").textContent = name;
   document.title = name + " · Forge Console";
   const host = $("host");
-  if (host) host.textContent = "This computer";
+  if (host) host.textContent = S.hosted ? location.host : "This computer";
 }
 function tick() {
   const el = $("clock"); if (!el) return;
@@ -128,8 +128,11 @@ function route() {
 
 /* ---------- loading ---------- */
 async function loadProjects() {
-  const { projects } = await api("/api/console/projects");
+  const { projects, hosted } = await api("/api/console/projects");
   if (!mounted) return;
+  // A copy of the Console hosted on a website says so here. It hides what
+  // only works on the computer that runs Forge.
+  S.hosted = hosted === true;
   S.projects = projects;
   if (!projects.length) { S.view = "projects"; loadWelcome(); return; }
   const fromUrl = new URLSearchParams(location.search).get("p");
@@ -466,7 +469,7 @@ function renderSecurity(main, banner) {
   if (sub !== "library") {
     const soon = { audits: "No audits yet. Audits run once the security agents are set up for " + projectName() + ".",
       runs: "No runs yet. Each security agent run shows here, with a way to run it again.",
-      findings: "No findings yet. Findings stay on this computer in .forge/security/, never in git." }[sub];
+      findings: "No findings yet. Findings stay on the computer that runs Forge, in .forge/security/, never in git." }[sub];
     main.innerHTML = banner + subs + err + '<div class="fc-panel"><div class="fc-empty">' + esc(soon) + "</div></div>";
     return;
   }
@@ -478,7 +481,9 @@ function renderSecurity(main, banner) {
   const foot = '<p class="fc-sec-foot">The library fills from OWASP, CISA KEV, NVD and MITRE ATT&amp;CK. New entries arrive unrated for your review. A rating turns green only when a passing audit backs it.</p>';
   if (!entries.length) {
     main.innerHTML = banner + subs + err + stats + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
-      '<div class="fc-empty">The threat library is empty on this computer. It fills when the library sync runs; nothing is rated for ' + esc(projectName()) + " yet.</div></div>" + foot;
+      '<div class="fc-empty">' + (X.hosted
+        ? "The threat library and its ratings stay on the computer that runs Forge, so they don't show on the website. Open the Console on that computer to review and rate threats for " + esc(projectName()) + "."
+        : "The threat library is empty on this computer. It fills when the library sync runs; nothing is rated for " + esc(projectName()) + " yet.") + "</div></div>" + foot;
     return;
   }
   const type = S.secType || "all", q = (S.query.security || "").toLowerCase();
@@ -502,7 +507,7 @@ function renderSecurity(main, banner) {
   const detail = '<aside class="fc-panel fc-sdetail" aria-label="' + esc(d.name) + '">' +
     '<div class="fc-label acc">' + esc(d.type) + (d.source ? " · " + esc(d.source) : "") + "</div><h2>" + esc(d.name) + "</h2>" + (d.long || d.short ? "<p>" + esc(d.long || d.short) + "</p>" : "") +
     '<div class="fc-label">What this means for ' + esc(projectName()) + '</div><div class="fc-srates">' + radios + "</div>" + msg + note +
-    (X.canRate ? "" : '<p class="fc-smsg dim">Ratings can only be changed in the Console on the computer that runs Forge.</p>') +
+    (X.canRate ? "" : '<p class="fc-smsg dim">' + (X.hosted ? "Read-only on the website. " : "") + "Ratings can only be changed in the Console on the computer that runs Forge.</p>") +
     (d.vectors.length ? '<div class="fc-label">Threat vectors</div><ul class="fc-slist">' + d.vectors.map((v) => "<li>" + esc(v) + "</li>").join("") + "</ul>" : "") +
     (d.roadmap.length ? '<div class="fc-label">Success roadmap</div><ul class="fc-slist road">' + d.roadmap.map((it) => '<li><button class="fc-scheck' + (done.has(it.id) ? " on" : "") + '" role="checkbox" aria-checked="' + done.has(it.id) + '" data-act="sec-road" data-k="' + esc(it.id) + '"' + (X.canRate ? "" : " disabled") + ">" +
       '<span class="bx" aria-hidden="true">' + (done.has(it.id) ? "[x]" : "[ ]") + "</span>" + esc(it.text) + "</button></li>").join("") + "</ul>" : "") +
