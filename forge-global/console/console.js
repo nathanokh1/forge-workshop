@@ -640,7 +640,9 @@ function renderWelcome(main) {
     (S.adding === f.path ? "Adding…" : f.reconnect ? "Reconnect" : "Add to Forge") + "</button></div></article>").join("");
   main.innerHTML =
     '<div class="fc-panel fc-welcome"><h2>' + (own.length ? "Your projects" : "Welcome to Forge") + "</h2>" +
-    "<p>" + (own.length
+    "<p>" + (S.hosted
+      ? "These are the projects in Forge. Adding folders and opening them in Cursor or Claude Code only work on the computer that runs Forge."
+      : own.length
       ? "Open a project in Cursor or Claude Code, or add another folder from your projects folder."
       : "Pick a folder below and press <b>Add to Forge</b>. Forge sets up its team, memory and rules there. Then open it in Cursor or Claude Code and start working.") + "</p>" +
     (w.projectsPath ? '<p class="fc-path">Projects folder: ' + esc(w.projectsPath) + "</p>" : "") + "</div>" +
