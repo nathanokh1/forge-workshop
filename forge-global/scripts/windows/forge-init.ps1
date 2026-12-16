@@ -185,7 +185,8 @@ if (-not (Test-Path $consoleJson) -and (Test-Path $consoleTemplate)) {
     try {
         $cj = Get-Content $consoleJson -Raw | ConvertFrom-Json
         $cj.title = Split-Path $HERE -Leaf
-        ($cj | ConvertTo-Json -Depth 40) | Set-Content -Path $consoleJson -Encoding utf8
+        # No byte-order mark: Node's JSON.parse and other tools reject it.
+        [System.IO.File]::WriteAllText($consoleJson, ($cj | ConvertTo-Json -Depth 40), (New-Object System.Text.UTF8Encoding $false))
     } catch { }
 }
 
@@ -292,7 +293,7 @@ if (Test-Path $opsPj) {
         }
         if (-not $pjObj.name) { $pjObj | Add-Member -NotePropertyName name -NotePropertyValue $PROJECT -Force }
         $pjObj.path = $HERE
-        $pjObj | ConvertTo-Json -Depth 6 | Set-Content $opsPj -Encoding UTF8
+        [System.IO.File]::WriteAllText($opsPj, ($pjObj | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding $false))
     } catch { }
 }
 
@@ -326,7 +327,7 @@ try {
         $cfg | Add-Member -NotePropertyName forgeConsole -NotePropertyValue ([pscustomobject]@{ url = "http://127.0.0.1:8771" }) -Force
     }
     New-Item -ItemType Directory -Force -Path $FORGE_DIR | Out-Null
-    ($cfg | ConvertTo-Json -Depth 8) | Set-Content -Path $cfgPath -Encoding utf8
+    [System.IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding $false))
 } catch { }
 
 # --- Claude Code, Grok Build and other AGENTS.md agents ----------------------

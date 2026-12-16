@@ -205,3 +205,17 @@ test("hosted export ships the browser files and the Guide, nothing local", async
   // The client reads the hosted flag from the projects answer.
   assert.match(fs.readFileSync(path.join(CONSOLE, "console.js"), "utf8"), /S\.hosted = hosted === true/);
 });
+
+test("console.json written by Windows PowerShell (with a byte-order mark) still loads", async () => {
+  const { loadContent } = await import("../console/lib/snapshot.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "forge-bom-"));
+  try {
+    fs.mkdirSync(path.join(dir, "docs", "console"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "docs", "console", "console.json"), "﻿" + JSON.stringify({ title: "StoriesByJamie" }));
+    const r = loadContent(dir);
+    assert.equal(r.contentNote, "");
+    assert.equal(r.content.title, "StoriesByJamie");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

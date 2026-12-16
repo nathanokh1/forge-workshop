@@ -57,7 +57,7 @@ export function readProject(root) {
   const configPath = path.join(ops, "config.json");
   if (fs.existsSync(configPath)) {
     try {
-      config = { ...config, ...JSON.parse(fs.readFileSync(configPath, "utf8")) };
+      config = { ...config, ...JSON.parse(fs.readFileSync(configPath, "utf8").replace(/^\uFEFF/, "")) };
     } catch {
       /* keep defaults */
     }
