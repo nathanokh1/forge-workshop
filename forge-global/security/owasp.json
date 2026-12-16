@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "note": "OWASP Top 10:2025 and OWASP Top 10 for LLM Applications 2025, summarised for the Forge threat library. Source: owasp.org. Ships with Forge; the library sync merges it in.",
+  "entries": [
+    {
+      "id": "owasp-a01-2025",
+      "name": "A01 Broken Access Control",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Users can reach data or actions they shouldn't.",
+      "long": "Access rules aren't enforced on the server, so someone can view or change other people's records, use admin functions, or skip steps by changing a URL, an id or a request.",
+      "vectors": ["Changing an id in a URL or request (IDOR)", "Calling an admin API directly", "Missing checks on POST, PUT and DELETE", "CORS that trusts any origin"],
+      "roadmap": ["Deny by default; check access on the server for every request", "Check that the record belongs to the signed-in user", "Test each role against each endpoint", "Log and alert on access failures"]
+    },
+    {
+      "id": "owasp-a02-2025",
+      "name": "A02 Security Misconfiguration",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Unsafe defaults, open settings or extra features left on.",
+      "long": "Default accounts, verbose errors, open cloud storage, debug modes, missing security headers or unneeded services give attackers an easy way in.",
+      "vectors": ["Default or shared passwords", "Public storage buckets", "Stack traces shown to users", "Missing security headers", "Debug or admin panels left on"],
+      "roadmap": ["Use the same hardened settings in every environment", "Turn off what isn't used", "Set security headers", "Review cloud and hosting settings on each release"]
+    },
+    {
+      "id": "owasp-a03-2025",
+      "name": "A03 Software Supply Chain Failures",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Dependencies, build tools or pipelines you trust get compromised.",
+      "long": "Outdated or malicious packages, unpinned versions, unsigned builds and over-trusted CI let an attacker ship code into your product without touching your own code.",
+      "vectors": ["Known-vulnerable packages", "Typosquatted or hijacked packages", "Unpinned versions and tags", "CI secrets exposed to untrusted code"],
+      "roadmap": ["Keep a list of dependencies and their versions", "Pin versions and use a lockfile", "Scan dependencies on every change", "Limit what CI can reach and which secrets it holds"]
+    },
+    {
+      "id": "owasp-a04-2025",
+      "name": "A04 Cryptographic Failures",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Sensitive data isn't protected properly in transit or at rest.",
+      "long": "Weak or missing encryption, old algorithms, hard-coded keys or plain-text storage expose passwords, tokens and personal data.",
+      "vectors": ["Plain HTTP", "Passwords stored without a slow hash", "Hard-coded keys", "Old algorithms (MD5, SHA-1, DES)"],
+      "roadmap": ["HTTPS everywhere, with HSTS", "Hash passwords with bcrypt, scrypt or Argon2", "Keep keys in a secrets store, never in code", "Encrypt sensitive data at rest"]
+    },
+    {
+      "id": "owasp-a05-2025",
+      "name": "A05 Injection",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Untrusted input is run as code or as part of a query.",
+      "long": "SQL, NoSQL, command, LDAP and template injection, plus cross-site scripting, happen when input reaches an interpreter without being separated from the code.",
+      "vectors": ["SQL built from strings", "Shell commands built from input", "Unescaped HTML (XSS)", "Template injection"],
+      "roadmap": ["Use parameterised queries", "Validate input on the server", "Escape output for its context", "Never pass input to a shell"]
+    },
+    {
+      "id": "owasp-a06-2025",
+      "name": "A06 Insecure Design",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "The design itself has no control for a risk.",
+      "long": "Missing limits, missing checks in business flows and unmodelled abuse cases can't be fixed by perfect code; they need a design change.",
+      "vectors": ["No rate limits on sensitive flows", "Business rules checked only in the browser", "Password reset or checkout flows that can be skipped"],
+      "roadmap": ["Threat-model each new feature", "Write abuse cases next to user stories", "Add limits to costly or sensitive actions", "Test the unhappy paths"]
+    },
+    {
+      "id": "owasp-a07-2025",
+      "name": "A07 Authentication Failures",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Sign-in and sessions can be guessed, stolen or skipped.",
+      "long": "Weak passwords, no protection against password stuffing, missing multi-factor, and sessions that don't expire let attackers take over accounts.",
+      "vectors": ["Credential stuffing", "Brute force", "Session tokens in URLs", "Sessions that never expire"],
+      "roadmap": ["Offer multi-factor sign-in", "Rate-limit and lock out repeated failures", "Rotate session ids at sign-in; expire them", "Check new passwords against known-breached lists"]
+    },
+    {
+      "id": "owasp-a08-2025",
+      "name": "A08 Software or Data Integrity Failures",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Code or data is trusted without checking it wasn't changed.",
+      "long": "Auto-updates without signatures, unsafe deserialisation and data from untrusted sources treated as trusted let attackers slip in changes.",
+      "vectors": ["Unsigned updates", "Deserialising untrusted data", "Scripts loaded from a CDN without integrity checks"],
+      "roadmap": ["Verify signatures or checksums", "Use subresource integrity for third-party scripts", "Don't deserialise untrusted data", "Review changes to build and release steps"]
+    },
+    {
+      "id": "owasp-a09-2025",
+      "name": "A09 Security Logging and Alerting Failures",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Attacks happen and nobody notices.",
+      "long": "Missing logs, logs nobody reads and no alerts mean a breach can run for months.",
+      "vectors": ["No log of sign-ins and failures", "Logs only on the server that gets attacked", "No alert on unusual activity"],
+      "roadmap": ["Log sign-ins, failures and access-control denials", "Keep logs somewhere an attacker can't edit", "Alert on spikes and unusual activity", "Keep secrets and personal data out of logs"]
+    },
+    {
+      "id": "owasp-a10-2025",
+      "name": "A10 Mishandling of Exceptional Conditions",
+      "type": "threat",
+      "source": "OWASP Top 10:2025",
+      "short": "Errors and edge cases leave the system open or leak details.",
+      "long": "Unhandled errors, failing open instead of closed, and detailed error messages expose data or skip security checks.",
+      "vectors": ["Failing open when a check errors", "Detailed errors shown to users", "Unchecked null or empty values", "Partial transactions left behind"],
+      "roadmap": ["Fail closed: deny when a check can't complete", "Show plain errors to users, details only in logs", "Handle errors in one place", "Test timeouts, empty input and partial failures"]
+    },
+    {
+      "id": "owasp-llm01-2025",
+      "name": "LLM01 Prompt Injection",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "Input changes what the model does, against your instructions.",
+      "long": "Text from a user, a web page, a file or a tool result can override the system prompt and make the model leak data or take actions.",
+      "vectors": ["Direct instructions in user input", "Hidden instructions in web pages, files or emails the model reads", "Tool results that carry instructions"],
+      "roadmap": ["Treat model input from outside as untrusted", "Keep tools to the least privilege they need", "Ask a person before high-impact actions", "Test with known injection prompts"]
+    },
+    {
+      "id": "owasp-llm02-2025",
+      "name": "LLM02 Sensitive Information Disclosure",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "The model reveals personal data, secrets or private business data.",
+      "long": "Data in prompts, context, training or connected tools can come back out in answers to the wrong person.",
+      "vectors": ["Secrets or personal data in prompts and context", "One user's data in another user's context", "Over-broad retrieval"],
+      "roadmap": ["Keep secrets out of prompts", "Scope retrieval to the signed-in user", "Filter outputs for secrets and personal data", "Tell users what data the model sees"]
+    },
+    {
+      "id": "owasp-llm03-2025",
+      "name": "LLM03 Supply Chain",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "Models, datasets or AI packages you depend on are compromised.",
+      "long": "Third-party models, fine-tunes, adapters, datasets and AI libraries can carry backdoors, vulnerabilities or unclear licences.",
+      "vectors": ["Unverified model downloads", "Poisoned public datasets", "Outdated AI libraries"],
+      "roadmap": ["Use models from trusted sources and verify checksums", "Pin model and library versions", "Scan AI dependencies like any other", "Record which model and version each feature uses"]
+    },
+    {
+      "id": "owasp-llm04-2025",
+      "name": "LLM04 Data and Model Poisoning",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "Training or retrieval data is tampered with to bias or backdoor the model.",
+      "long": "Poisoned training, fine-tuning or retrieval data can make the model give wrong, harmful or attacker-chosen answers.",
+      "vectors": ["Untrusted data in fine-tuning", "Writable knowledge bases used for retrieval", "User feedback loops that retrain"],
+      "roadmap": ["Know where every dataset comes from", "Limit who can write to retrieval sources", "Review data before fine-tuning", "Test outputs for known triggers"]
+    },
+    {
+      "id": "owasp-llm05-2025",
+      "name": "LLM05 Improper Output Handling",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "Model output is used without checking it.",
+      "long": "Passing model output straight into HTML, SQL, shell commands or other systems turns prompt injection into XSS, injection or remote code execution.",
+      "vectors": ["Rendering model output as HTML", "Running model-written code or commands", "Building queries from model output"],
+      "roadmap": ["Treat model output as untrusted input", "Escape it for where it's used", "Never run model output directly", "Validate structured output against a schema"]
+    },
+    {
+      "id": "owasp-llm06-2025",
+      "name": "LLM06 Excessive Agency",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "An agent can do more than it needs to.",
+      "long": "Too many tools, too much permission or no human check lets a confused or manipulated agent cause real damage.",
+      "vectors": ["Tools with write or delete access they don't need", "Agents acting with an admin's credentials", "No approval step for risky actions"],
+      "roadmap": ["Give each agent only the tools it needs", "Use scoped, per-user credentials", "Require approval for destructive or outward actions", "Log every tool call"]
+    },
+    {
+      "id": "owasp-llm07-2025",
+      "name": "LLM07 System Prompt Leakage",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "The system prompt leaks, along with anything sensitive in it.",
+      "long": "Assume users can read the system prompt. Secrets, internal rules or access logic placed there can be extracted.",
+      "vectors": ["Asking the model to repeat its instructions", "Credentials or URLs in the system prompt", "Access rules enforced only by the prompt"],
+      "roadmap": ["Keep secrets out of system prompts", "Enforce access rules in code, not in the prompt", "Assume the prompt is public"]
+    },
+    {
+      "id": "owasp-llm08-2025",
+      "name": "LLM08 Vector and Embedding Weaknesses",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "Retrieval (RAG) leaks data across users or pulls in poisoned content.",
+      "long": "Shared vector stores without access control, and untrusted documents in the index, expose data or inject instructions.",
+      "vectors": ["One index shared by all users", "Untrusted documents indexed", "Embeddings that can be inverted to recover text"],
+      "roadmap": ["Filter retrieval by the user's permissions", "Check documents before indexing", "Separate indexes per customer where needed"]
+    },
+    {
+      "id": "owasp-llm09-2025",
+      "name": "LLM09 Misinformation",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "The model states wrong things with confidence, and people rely on them.",
+      "long": "Hallucinated facts, code or citations cause bad decisions, broken code or legal exposure.",
+      "vectors": ["Answers with no sources", "Generated code used without review", "Users over-trusting the model"],
+      "roadmap": ["Ground answers in retrieved sources and cite them", "Review generated code like any other", "Say clearly when content is AI-generated"]
+    },
+    {
+      "id": "owasp-llm10-2025",
+      "name": "LLM10 Unbounded Consumption",
+      "type": "threat",
+      "source": "OWASP LLM Top 10:2025",
+      "short": "Requests run up cost or take the service down.",
+      "long": "No limits on input size, request rate or agent loops lets one user exhaust tokens, budget or capacity.",
+      "vectors": ["Huge inputs", "Request floods", "Agent loops that never stop", "Scraping the model through the API"],
+      "roadmap": ["Rate-limit per user", "Cap input and output size", "Cap agent steps and spend", "Alert on cost spikes"]
+    }
+  ]
+}

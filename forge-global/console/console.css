@@ -510,6 +510,8 @@ a.fc-btn { text-decoration: none; display: inline-block; color: var(--text); }
 .fc-threat small { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; line-height: 1.4; }
 .fc-threat .src { font-family: var(--mono); font-size: 11px; color: var(--faint); white-space: nowrap; padding-top: 2px; }
 .fc-tag.ty { color: var(--link); border-color: color-mix(in srgb, var(--link) 45%, transparent); }
+.fc-tag.new { color: var(--accent, var(--link)); border-color: currentColor; margin-left: 6px; }
+.fc-ssync { margin: 0 0 12px; }
 .fc-sdot { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; }
 .fc-threat .fc-sdot { width: 14px; height: 14px; margin-top: 3px; }
 .fc-sdot.none { border: 2px solid var(--line2); background: transparent; }

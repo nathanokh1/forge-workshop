@@ -478,12 +478,16 @@ function renderSecurity(main, banner) {
   const stat = (label, value, c) => '<div class="fc-stat' + (c ? " " + c : "") + '"><span class="fc-label">' + esc(label) + "</span><b>" + esc(value) + "</b></div>";
   const stats = '<div class="fc-telemetry">' + stat("Tracked", pad(entries.length)) + stat("High threat", pad(count("high")), "sec-high") +
     stat("Consider", pad(count("consider")), "sec-consider") + stat("Safe", pad(count("safe")), "sec-safe") + stat("Library synced", X.library.syncedAt ? ago(X.library.syncedAt) : "Never") + "</div>";
-  const foot = '<p class="fc-sec-foot">The library fills from OWASP, CISA KEV, NVD and MITRE ATT&amp;CK. New entries arrive unrated for your review. A rating turns green only when a passing audit backs it.</p>';
+  const foot = '<p class="fc-sec-foot">The library holds the OWASP Top 10, the OWASP Top 10 for LLM apps and recent CISA Known Exploited Vulnerabilities. It syncs when the Console starts and again every 7 days, or when you press Sync library. New entries arrive unrated for your review. A rating turns green only when a passing audit backs it.</p>';
+  const syncing = S.secSyncing || X.syncing;
+  const last = X.lastSync && X.lastSync.errors && X.lastSync.errors.length ? '<span class="fc-smsg">' + X.lastSync.errors.map(esc).join(" ") + "</span>" : "";
+  const sync = X.canSync ? '<div class="fc-row fc-ssync"><button class="fc-btn" data-act="sec-sync"' + (syncing ? " disabled" : "") + ">" + (syncing ? "Syncing…" : "Sync library") + "</button>" +
+    '<span class="fc-sseen">' + (X.library.syncedAt ? "Last synced " + esc(ago(X.library.syncedAt)) : "Not synced yet") + "</span>" + last + "</div>" : "";
   if (!entries.length) {
-    main.innerHTML = banner + subs + err + stats + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
+    main.innerHTML = banner + subs + err + stats + sync + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
       '<div class="fc-empty">' + (X.hosted
         ? "The threat library and its ratings stay on the computer that runs Forge, so they don't show on the website. Open the Console on that computer to review and rate threats for " + esc(projectName()) + "."
-        : "The threat library is empty on this computer. It fills when the library sync runs; nothing is rated for " + esc(projectName()) + " yet.") + "</div></div>" + foot;
+        : syncing ? "Syncing the threat library…" : "The threat library is empty on this computer. Press Sync library to fill it. Nothing is rated for " + esc(projectName()) + " yet.") + "</div></div>" + foot;
     return;
   }
   const type = S.secType || "all", q = (S.query.security || "").toLowerCase();
@@ -494,7 +498,7 @@ function renderSecurity(main, banner) {
   const controls = '<div class="fc-tcontrols"><input type="search" id="fc-q-security" data-tab="security" placeholder="Search threats, vectors, audits…" value="' + esc(S.query.security || "") + '" aria-label="Search threats, vectors and audits"><div class="fc-chips">' + chips + "</div></div>";
   if (!entries.some((e) => e.id === S.secSel)) S.secSel = (shown[0] || entries[0]).id;
   const rows = shown.map((e) => '<button class="fc-threat' + (e.id === S.secSel ? " on" : "") + '" data-act="sec-pick" data-id="' + esc(e.id) + '"' + (e.id === S.secSel ? ' aria-current="true"' : "") + ">" +
-    '<span class="m"><span class="n">' + esc(e.name) + '<span class="fc-tag ty">' + esc(e.type) + "</span></span>" + (e.short ? "<small>" + esc(e.short) + "</small>" : "") + "</span>" +
+    '<span class="m"><span class="n">' + esc(e.name) + '<span class="fc-tag ty">' + esc(e.type) + "</span>" + (secNew(e) ? '<span class="fc-tag new">New</span>' : "") + "</span>" + (e.short ? "<small>" + esc(e.short) + "</small>" : "") + "</span>" +
     '<span class="src">' + esc(e.source) + "</span>" + secDot(secStatus(e.id)) + "</button>").join("");
   const d = entries.find((e) => e.id === S.secSel), r = (X.ratings[d.id]) || null, cur = secStatus(d.id);
   const done = new Set((r && r.roadmapDone) || []);
@@ -512,9 +516,20 @@ function renderSecurity(main, banner) {
     (d.roadmap.length ? '<div class="fc-label">Success roadmap</div><ul class="fc-slist road">' + d.roadmap.map((it) => '<li><button class="fc-scheck' + (done.has(it.id) ? " on" : "") + '" role="checkbox" aria-checked="' + done.has(it.id) + '" data-act="sec-road" data-k="' + esc(it.id) + '"' + (X.canRate ? "" : " disabled") + ">" +
       '<span class="bx" aria-hidden="true">' + (done.has(it.id) ? "[x]" : "[ ]") + "</span>" + esc(it.text) + "</button></li>").join("") + "</ul>" : "") +
     '<div class="fc-row"><button class="fc-btn" disabled title="Audits run once the security agents are set up.">Run audit</button><span class="fc-sseen">' + esc(seen) + "</span></div></aside>";
-  main.innerHTML = banner + subs + err + stats + controls +
+  main.innerHTML = banner + subs + err + stats + sync + controls +
     '<div class="fc-sgrid"><section class="fc-panel fc-slist-wrap" aria-label="Threat library">' + (rows || '<p class="fc-empty">Nothing matches. Clear the search or pick another filter.</p>') + "</section>" + detail + "</div>" + foot;
   if (keepFocus) { const el = $("q-security"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+}
+// Unrated and added in the last 14 days.
+const secNew = (e) => secStatus(e.id) === "none" && e.addedAt && Date.now() - Date.parse(e.addedAt) < 14 * 86400000;
+async function secSync() {
+  if (S.secSyncing) return;
+  S.secSyncing = true; render();
+  try {
+    const r = await api("/api/console/security/sync", {});
+    toast("Library synced: " + r.total + " entries, " + r.added + " new" + (r.errors && r.errors.length ? ". " + r.errors[0] : ""));
+  } catch (e) { toast("Sync failed: " + e.message); }
+  S.secSyncing = false; S.sec = null; render();
 }
 async function secPost(path, body) {
   S.secMsg = null;
@@ -551,7 +566,8 @@ function renderArtifacts(main, banner) {
   };
   const body = !A ? '<div class="fc-empty">Loading artifacts…</div>'
     : items.length ? items.map(row).join("")
-    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project.") + "</div>";
+    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project.") +
+      (A.folder ? "<br><small>Looked in " + esc(A.folder) + (A.found ? "" : ", which has no manifest.json") + ".</small>" : "") + "</div>";
   main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">' + pad(items.length) + "</span></div>" + hint + errs + body + "</div>";
 }
 async function sendChange(target, summary) {
@@ -726,6 +742,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "sec-sub") { S.secSub = t.dataset.k; render(); }
   else if (a === "sec-type") { S.secType = t.dataset.k; render(); }
   else if (a === "sec-pick") { S.secSel = t.dataset.id; S.secMsg = null; render(); }
+  else if (a === "sec-sync") secSync();
   else if (a === "sec-rate") { if (S.sec && S.sec.canRate) secPost("/api/console/security/rate", { status: t.dataset.k }); }
   else if (a === "sec-road") { if (S.sec && S.sec.canRate) secPost("/api/console/security/roadmap", { item: t.dataset.k, done: t.getAttribute("aria-checked") !== "true" }); }
 });
