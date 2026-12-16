@@ -10,7 +10,7 @@ import { fileURLToPath } from "url";
 export const GUIDE_ID = "forge-guide";
 const GUIDE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "guide");
 
-function readJson(f) { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } }
+function readJson(f) { try { return JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); } catch { return null; } }
 
 /** Articles: guide/articles/*.md with a small frontmatter block. */
 export function loadArticles(dir = path.join(GUIDE_DIR, "articles")) {

@@ -234,7 +234,7 @@ export function parseBacklogMarkdown(text, projectId) {
   return issues;
 }
 
-function loadContent(projectPath) {
+export function loadContent(projectPath) {
   const file = path.join(projectPath, "docs", "console", "console.json");
   if (!fs.existsSync(file)) {
     return {
@@ -243,13 +243,14 @@ function loadContent(projectPath) {
     };
   }
   try {
-    const raw = fs.readFileSync(file, "utf8");
+    // Windows PowerShell writes JSON with a byte-order mark; strip it.
+    const raw = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
     if (raw.length > 1_500_000) {
       return { content: null, contentNote: "docs/console/console.json is too large." };
     }
     return { content: JSON.parse(raw), contentNote: "" };
-  } catch {
-    return { content: null, contentNote: "docs/console/console.json is not valid JSON." };
+  } catch (e) {
+    return { content: null, contentNote: "docs/console/console.json is not valid JSON" + (e && e.message ? ": " + e.message : ".") };
   }
 }
 

@@ -50,7 +50,7 @@ function writeIfChanged(file, text) {
 function readJson(file) {
   const raw = read(file);
   if (raw === null) return undefined;
-  try { return JSON.parse(raw); } catch { return null; } // null = exists but unreadable
+  try { return JSON.parse(raw.replace(/^\uFEFF/, "")); } catch { return null; } // null = exists but unreadable
 }
 
 function stripFrontmatter(text) {
