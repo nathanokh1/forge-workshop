@@ -1,0 +1,56 @@
+---
+description: Where to save mockups, docs, whiteboards, slides, reports and pages you make for a project, so they show in the Forge Console's Artifacts tab.
+globs:
+alwaysApply: true
+---
+
+# Artifacts
+
+When you make something for this project that a person will look at rather than run (a mockup, a design doc, a whiteboard or plan, slides, a report, a static page), save it in the project at `.forge/artifacts/` and add it to `.forge/artifacts/manifest.json`. The Console's Artifacts tab lists only what's in that manifest.
+
+Don't do this for code, tests, configs, memory files or scratch notes. Save what the person asked for or what is clearly a finished deliverable; when unsure, ask once: "Save this to the project's artifacts?"
+
+## Steps
+
+1. Pick a short folder for the topic, then save the file in it, for example `.forge/artifacts/onboarding/signup-mockup.png`. Lowercase, dashes, no spaces.
+2. If `.forge/artifacts/manifest.json` doesn't exist, create it as `{ "version": 1, "project": "<project id>", "items": [] }`. The project id is the folder name in lowercase.
+3. Add one entry to `items`. Keep entries that are already there. Use an `id` that isn't taken.
+4. Commit `.forge/artifacts/` with the change it belongs to, unless the item is private (below).
+
+## Entry
+
+```json
+{
+  "id": "signup-mockup",
+  "title": "Signup screen mockup",
+  "category": "mockup",
+  "default": "png",
+  "exports": ["png", "pdf"],
+  "file": "onboarding/signup-mockup.png",
+  "preview": "onboarding/signup-mockup.png",
+  "source": "claude-code",
+  "project": "<project id>",
+  "tags": ["onboarding"],
+  "description": "First-run signup screen, mobile and desktop",
+  "private": false,
+  "lfs": false,
+  "added": "YYYY-MM-DD"
+}
+```
+
+| category | default | exports |
+|----------|---------|---------|
+| mockup | png | png, pdf |
+| doc | md | md, pdf, docx |
+| whiteboard | png | png (add md when the board is a markdown file) |
+| slides | pdf | pdf, pptx |
+| report | md | md, pdf |
+| page | html | html |
+
+- Paths are relative to `.forge/artifacts/`, with forward slashes. `default` must be one of `exports`.
+- `preview` is a png or jpg picture of the item, or `null`. `source_file` (optional) is the editable original, like an `.html` mockup.
+- `source` is who made it: `claude-chat`, `claude-code`, `cursor` or an agent role name.
+- `private: true` keeps the file on this computer: add its path to `.gitignore` and don't commit it. The entry can still be committed.
+- `lfs: true` for files over 10 MB tracked with Git LFS.
+
+The Console checks every entry and shows what's wrong under the item, so open the Artifacts tab after you save.
