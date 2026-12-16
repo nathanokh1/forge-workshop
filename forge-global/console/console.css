@@ -487,3 +487,14 @@ a.fc-btn { text-decoration: none; display: inline-block; color: var(--text); }
 .fc-term.fc-flash { box-shadow: 0 0 0 2px var(--accent); }
 .fc-aka { font-size: 12.5px; color: var(--faint); margin-top: 6px; }
 .fc-sec.fc-gletter { font-family: var(--display); font-size: 30px; color: var(--accent); letter-spacing: 0; text-transform: none; margin: 26px 0 10px; }
+
+/* artifacts list (full cards come with the Artifacts UI) */
+.fc-art { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+.fc-art-main { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fc-art-main .t { font-size: 14.5px; }
+.fc-art-main small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.fc-art-main small.warn { color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+.fc-art-fmt { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; color: var(--faint); text-transform: uppercase; white-space: nowrap; }
+.fc-art-fmt b { color: var(--accent-ink); background: var(--accent); padding: 3px 7px; font-weight: 500; }
+.fc-tag { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; border: 1px solid var(--line2); padding: 2px 6px; color: var(--muted); }
+.fc-tag.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }

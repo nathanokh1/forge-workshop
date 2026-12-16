@@ -26,6 +26,7 @@ import { applyUpdate, releaseStatus } from "../bin/forge-release.mjs";
 import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
+import { CATEGORIES, readArtifacts } from "./lib/artifacts.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FORGE_CONSOLE_PORT || 8771);
@@ -448,6 +449,21 @@ export function createConsoleServer() {
         send(res, 200, boardPayload(entry));
       } catch (err) {
         send(res, 502, { error: err.message || "Board did not load." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/console/artifacts") {
+      try {
+        const id = url.searchParams.get("project") || "";
+        const empty = { found: false, project: "", items: [], errors: [], categories: CATEGORIES };
+        if (id === GUIDE_ID) { send(res, 200, empty); return; }
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === id);
+        if (!entry) { send(res, 400, { error: "Pick a project." }); return; }
+        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES });
+      } catch (err) {
+        send(res, 502, { error: err.message || "Artifacts did not load." });
       }
       return;
     }

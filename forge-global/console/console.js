@@ -141,7 +141,7 @@ async function loadProjects() {
   if (pick) await selectProject(pick);
 }
 async function selectProject(id) {
-  S.projectId = id; S.phase = "all"; S.filters = {}; S.query = {}; S.flowsFor = ""; S.error = "";
+  S.projectId = id; S.art = null; S.phase = "all"; S.filters = {}; S.query = {}; S.flowsFor = ""; S.error = "";
   $("project").value = id;
   try { localStorage.setItem(STORE_KEY, id); } catch (e) {}
   const url = new URL(location.href); url.searchParams.set("p", id); history.replaceState(history.state, "", url);
@@ -439,10 +439,35 @@ function renderSecurity(main, banner) {
     '<p class="fc-hint">Threats, attack vectors and audits that apply to ' + esc(projectName()) + ', each rated none, high, consider or safe. A rating turns green only when a passing audit backs it.</p>' +
     '<div class="fc-empty">Nothing rated yet for this project. Ratings and findings stay on this computer in .forge/security/, never in git.</div></div>';
 }
+async function loadArtifacts() {
+  const id = S.projectId;
+  if (!id || S.artLoading === id) return;
+  S.artLoading = id;
+  let art;
+  try { art = await api("/api/console/artifacts?project=" + encodeURIComponent(id)); }
+  catch (e) { art = { items: [], errors: [e.message], categories: {} }; }
+  if (S.artLoading === id) S.artLoading = "";
+  if (S.projectId !== id) return;
+  S.art = { project: id, ...art };
+  if (S.view === "artifacts") render();
+}
 function renderArtifacts(main, banner) {
-  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">00</span></div>' +
-    '<p class="fc-hint">Mockups, docs, whiteboards, slides and reports for ' + esc(projectName()) + ', kept in the project\'s own repo at .forge/artifacts/ so any agent can read them.</p>' +
-    '<div class="fc-empty">No artifacts saved yet for this project.</div></div>';
+  const A = S.art && S.art.project === S.projectId ? S.art : null;
+  if (!A) loadArtifacts();
+  const items = (A && A.items) || [], cats = (A && A.categories) || {};
+  const hint = '<p class="fc-hint">Mockups, docs, whiteboards, slides and reports for ' + esc(projectName()) + ', kept in the project\'s own repo at .forge/artifacts/ so any agent can read them.</p>';
+  const errs = A && A.errors && A.errors.length ? '<div class="fc-banner bad">' + A.errors.map(esc).join("<br>") + "</div>" : "";
+  const row = (e) => {
+    const also = (e.exports || []).filter((f) => f !== e.default);
+    return '<div class="fc-art"><div class="fc-art-main"><span class="t">' + esc(e.title) + "</span>" + (e.private ? '<span class="fc-tag bad">Private</span>' : "") +
+      '<small>' + esc(((cats[e.category] && cats[e.category].label) || e.category).replace(/s$/, "")) + " · " + esc(e.source) + (e.description ? " · " + esc(e.description) : "") + "</small>" +
+      (e.warnings && e.warnings.length ? '<small class="warn">' + e.warnings.map(esc).join(" ") + "</small>" : "") + "</div>" +
+      '<span class="fc-art-fmt"><b>' + esc(String(e.default).toUpperCase()) + "</b>" + (also.length ? "also " + esc(also.join(", ").toUpperCase()) : "only format") + "</span></div>";
+  };
+  const body = !A ? '<div class="fc-empty">Loading artifacts…</div>'
+    : items.length ? items.map(row).join("")
+    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project.") + "</div>";
+  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">' + pad(items.length) + "</span></div>" + hint + errs + body + "</div>";
 }
 async function sendChange(target, summary) {
   if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }
