@@ -24,6 +24,10 @@ The Desk reads live ops files. The Console reads published snapshots. It does no
 - **Flows** — Mermaid diagrams from `docs/console/console.json`. How it works and which part talks to which.
 - **Project tabs** (features, glossary and the like) — from `docs/console/console.json`. Keep that file current when the project changes.
 - **Changes** — edits suggested from the Console, as cards labeled Change.
+- **Security** (every project, right after Changes): the threat library for the open project, rated none, high, consider or safe. Safe only with a passing audit linked. Ratings and findings live in the project's `.forge/security/` (`ratings.json`, `audits.json`), which is gitignored; forge-init adds the rule and the Console adds it again before it saves. The shared threat library is `security/library.json` beside `config.json`, one per computer. Rating something safe needs a passing audit of that item in `audits.json`; never mark it safe any other way. A safe rating with no passing audit shows as a consideration.
+- **Artifacts** (every project, after Security): mockups, docs, whiteboards, slides and reports kept in the project's own repo at `.forge/artifacts/`, listed in `.forge/artifacts/manifest.json`. Entry fields: id, title, category (mockup, doc, whiteboard, slides, report, page), default, exports, file, preview, source, project, tags, description, private, lfs, added; paths are relative to `.forge/artifacts/`. `private: true` items are kept out of git by a managed block in `.forge/artifacts/.gitignore`; `lfs: true` items go through Git LFS by a managed block in `.forge/artifacts/.gitattributes`. Add items with `addArtifact` in `console/lib/artifacts.mjs` so those blocks stay in step.
+
+Project tabs from `console.json` can't use the ids of these rooms.
 
 ## Hosting
 

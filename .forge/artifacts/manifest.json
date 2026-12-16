@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "project": "forge",
+  "items": [
+    {
+      "id": "security-tab-mockup",
+      "title": "Security tab mockup",
+      "category": "mockup",
+      "default": "png",
+      "exports": ["png", "pdf"],
+      "file": "console-tabs/security-tab.png",
+      "source_file": "console-tabs/security-tab.dc.html",
+      "preview": "console-tabs/security-tab.png",
+      "source": "claude-chat",
+      "project": "forge",
+      "tags": ["console", "security"],
+      "description": "Console tab 07: threat library with status dots, detail panel, success roadmap",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-15"
+    },
+    {
+      "id": "artifacts-tab-mockup",
+      "title": "Artifacts tab mockup",
+      "category": "mockup",
+      "default": "png",
+      "exports": ["png", "pdf"],
+      "file": "console-tabs/artifacts-tab.png",
+      "source_file": "console-tabs/artifacts-tab.dc.html",
+      "preview": "console-tabs/artifacts-tab.png",
+      "source": "claude-chat",
+      "project": "forge",
+      "tags": ["console", "artifacts"],
+      "description": "Console tab 08: per-project artifact library with previews, default formats and manifest panel",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-15"
+    },
+    {
+      "id": "security-artifacts-plan",
+      "title": "Security + artifacts plan",
+      "category": "whiteboard",
+      "default": "md",
+      "exports": ["png"],
+      "file": "console-tabs/plan-whiteboard.md",
+      "preview": null,
+      "source": "claude-chat",
+      "project": "forge",
+      "tags": ["console", "security", "artifacts", "plan"],
+      "description": "Security agent loop, guardrails, test catalog, artifacts flow and export formats",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-15"
+    },
+    {
+      "id": "console-tabs-readme",
+      "title": "Console tabs 07 and 08 handoff",
+      "category": "doc",
+      "default": "md",
+      "exports": ["md", "pdf", "docx"],
+      "file": "console-tabs/README.md",
+      "preview": null,
+      "source": "claude-chat",
+      "project": "forge",
+      "tags": ["console", "spec"],
+      "description": "Decisions and requirements for the Security and Artifacts tabs",
+      "private": false,
+      "lfs": false,
+      "added": "2026-12-15"
+    }
+  ]
+}

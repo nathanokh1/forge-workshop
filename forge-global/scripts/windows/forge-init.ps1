@@ -240,6 +240,13 @@ $gitignoreDest = Join-Path $HERE ".gitignore"
 if (-not (Test-Path $gitignoreDest)) {
     Copy-Item -Path (Join-Path $FORGE_GLOBAL "templates\gitignore") -Destination $gitignoreDest
 }
+# Security ratings and findings never go in git, even in a .gitignore made before Forge.
+$ignoreLines = @(Get-Content -Path $gitignoreDest -ErrorAction SilentlyContinue | ForEach-Object { $_.Trim() })
+if (-not ($ignoreLines | Where-Object { $_ -match '^/?\.forge/(security/?)?$' })) {
+    $raw = [System.IO.File]::ReadAllText($gitignoreDest)
+    $prefix = if ($raw.Length -gt 0 -and -not $raw.EndsWith("`n")) { "`r`n" } else { "" }
+    [System.IO.File]::AppendAllText($gitignoreDest, $prefix + "# Forge security ratings and findings stay on this computer`r`n.forge/security/`r`n")
+}
 
 # --- Register in global capability map --------------------------------------
 $PROJECT   = Split-Path $HERE -Leaf

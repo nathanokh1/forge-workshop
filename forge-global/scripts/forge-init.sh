@@ -128,6 +128,11 @@ RULEEOF
 fi
 
 [ ! -f .gitignore ] && cp "$FORGE_GLOBAL/templates/gitignore" .gitignore
+# Security ratings and findings never go in git, even in a .gitignore made before Forge.
+if ! grep -qxE '/?\.forge/security/?|/?\.forge/' .gitignore 2>/dev/null; then
+  [ -s .gitignore ] && [ -n "$(tail -c1 .gitignore)" ] && echo >> .gitignore
+  printf '%s\n' "# Forge security ratings and findings stay on this computer" ".forge/security/" >> .gitignore
+fi
 
 PROJECT=$(basename "$(pwd)")
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M')

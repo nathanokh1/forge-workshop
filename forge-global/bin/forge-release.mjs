@@ -119,8 +119,25 @@ export function applyUpdate() {
   const r = git(["checkout", "-q", tag]);
   if (!r.ok) return { ok: false, error: "The update didn't apply: " + (r.err.split("\n").pop() || "unknown error") };
   try { writeGlobalMcp(); } catch {}
-  ensureMacApp();
+  ensureLaunchers();
   return { ok: true, from, to: installedVersion() };
+}
+
+/** Every update puts back the way to open the Console: the Mac app, or the Windows icons. */
+function ensureLaunchers() {
+  ensureMacApp();
+  ensureWindowsShortcuts();
+}
+
+/**
+ * Windows: rewrite the Desktop and Start Menu icons on every update. That brings back an
+ * icon that went missing and points an old one at this install if Forge moved folders.
+ */
+function ensureWindowsShortcuts() {
+  if (process.platform !== "win32") return;
+  const script = path.join(FORGE_GLOBAL, "scripts", "windows", "forge-console.ps1");
+  if (!fs.existsSync(script)) return;
+  spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-InstallShortcut", "-NoBrowser"], { stdio: "ignore", timeout: 30000, windowsHide: true });
 }
 
 /** Macs that installed before the app existed get it on their next update. */
@@ -158,20 +175,20 @@ async function update({ yes = false, quiet = false } = {}) {
 
   if (channel() === "main") {
     const behind = git(["rev-list", "--count", "HEAD..origin/main"]).out || "0";
-    if (behind === "0") { say("Forge is up to date with main."); return 0; }
+    if (behind === "0") { ensureLaunchers(); say("Forge is up to date with main."); return 0; }
     say(git(["log", "--oneline", "HEAD..origin/main"]).out);
     if (!yes && !(await ask(`Move to the newest main (${behind} change(s))? [y/N] `))) { say("Skipped."); return 0; }
     git(["checkout", "-q", "main"]);
     const r = git(["merge", "--ff-only", "-q", "origin/main"]);
     if (r.ok) { try { writeGlobalMcp(); } catch {} }
     console.log(r.ok ? "Forge updated to the newest main." : r.err);
-    if (r.ok) await restartConsole(say);
+    if (r.ok) { ensureLaunchers(); await restartConsole(say); }
     return r.ok ? 0 : 1;
   }
 
   const tag = latestTag();
   if (!tag) { say("No Forge release yet. You're on " + installedVersion() + "."); return 0; }
-  if (sameCommit("HEAD", tag)) { say(`Forge ${tag} is the newest release. You're up to date.`); return 0; }
+  if (sameCommit("HEAD", tag)) { ensureLaunchers(); say(`Forge ${tag} is the newest release. You're up to date.`); return 0; }
   const log = git(["log", "--oneline", `HEAD..${tag}`]).out;
   say(`Forge ${tag} is out. You have ${installedVersion()}.`);
   if (log) say(log);
@@ -181,7 +198,7 @@ async function update({ yes = false, quiet = false } = {}) {
   if (!r.ok) { console.log(r.err); return 1; }
   try { writeGlobalMcp(); } catch {}
   console.log(`Forge updated to ${tag}. Every project picks it up right away.`);
-  ensureMacApp();
+  ensureLaunchers();
   await restartConsole(say);
   return 0;
 }

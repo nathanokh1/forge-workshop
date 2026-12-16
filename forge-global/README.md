@@ -9,7 +9,7 @@ model you choose. Install once per computer. Works on Mac, Windows and Linux.
 - **Persistent memory:** each project remembers decisions, backlog and context across sessions (local RAG, no cloud).
 - **The Charter:** ten fixed safety rules for every agent, plus your own additions.
 - **Skills:** reusable playbooks agents pick up as needed, and new ones they write during real work.
-- **The Console:** a local dashboard for all your projects: board, flows, changes.
+- **The Console:** a local dashboard for all your projects: board, flows, changes, security and artifacts.
 
 In each project Forge writes a marked section into `AGENTS.md` (and a `CLAUDE.md`
 that loads it), Claude Code subagents and skills under `.claude/`, and its MCP

@@ -8,6 +8,11 @@ logs/
 forge-global/console/snapshot.json
 forge-global/console/linear-cache.json
 forge-global/memory/ops/
+# Threat library cache (beside config.json when Forge runs from this folder)
+/security/
+
+# Security ratings and findings stay on this computer. This repo is public.
+.forge/security/
 
 # Made when you run forge-init on this repo itself (working on Forge)
 /AGENTS.md

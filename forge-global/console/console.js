@@ -67,7 +67,10 @@ function currentPhase() {
 }
 const short = (n) => (n || "").split(":")[0];
 // Glossary tabs live inside the Library now, so they don't get a room of their own.
-const tabs = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind !== "glossary" && /^[a-z0-9-]+$/i.test(t.id || "") && !["overview", "board", "flows", "library", "changes"].includes(t.id)) : []);
+const tabs = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind !== "glossary" && /^[a-z0-9-]+$/i.test(t.id || "") && !SHELL_VIEWS.includes(t.id)) : []);
+// Rooms every project gets from the Console itself, whatever its console.json says.
+// A project tab can't take one of these ids.
+const SHELL_VIEWS = ["overview", "board", "flows", "library", "changes", "security", "artifacts", "projects"];
 const glossaryIds = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind === "glossary").map((t) => t.id) : []).concat(["glossary"]);
 const changes = () => live().filter((i) => i.labels.includes("Change"));
 const needsYou = () => live().filter((i) => !isDone(i) && (isReview(i.status) || i.labels.includes("Decision")));
@@ -100,11 +103,13 @@ function tick() {
 }
 
 /* ---------- routing ---------- */
-function views() { return ["overview", "board", "flows", "library"].concat(tabs().map((t) => t.id), ["changes", "projects"]); }
+// Numbering: Console rooms, then the project's own tabs, then Changes, Security,
+// Artifacts and Projects. Security and Artifacts always sit right after Changes.
+function views() { return ["overview", "board", "flows", "library"].concat(tabs().map((t) => t.id), ["changes", "security", "artifacts", "projects"]); }
 function renderNav() {
   const items = [["overview", "Overview"], ["board", isGuide() ? "Checklist" : "Board"], ["flows", (C().flows && C().flows.label) || "Flows"], ["library", "Library"]];
   tabs().forEach((t) => items.push([t.id, t.label || t.id]));
-  items.push(["changes", "Changes"], ["projects", "Projects"]);
+  items.push(["changes", "Changes"], ["security", "Security"], ["artifacts", "Artifacts"], ["projects", "Projects"]);
   const n = changes().filter((i) => !isDone(i)).length;
   $("nav").innerHTML = items.map(([k, l], idx) => '<a href="#' + esc(k) + '" class="' + (S.view === k ? "on" : "") + '"' + (S.view === k ? ' aria-current="page"' : "") + "><i>" + pad(idx + 1) + "</i>" + esc(l) +
     (k === "changes" && n ? '<span class="fc-badge">' + n + "</span>" : "") + "</a>").join("");
@@ -136,7 +141,7 @@ async function loadProjects() {
   if (pick) await selectProject(pick);
 }
 async function selectProject(id) {
-  S.projectId = id; S.phase = "all"; S.filters = {}; S.query = {}; S.flowsFor = ""; S.error = "";
+  S.projectId = id; S.art = null; S.sec = null; S.secMsg = null; S.secSel = ""; S.phase = "all"; S.filters = {}; S.query = {}; S.flowsFor = ""; S.error = "";
   $("project").value = id;
   try { localStorage.setItem(STORE_KEY, id); } catch (e) {}
   const url = new URL(location.href); url.searchParams.set("p", id); history.replaceState(history.state, "", url);
@@ -176,6 +181,8 @@ function render() {
   else if (S.view === "board") renderBoard(main, banner);
   else if (S.view === "flows") renderFlows(main);
   else if (S.view === "changes") renderChanges(main, banner);
+  else if (S.view === "security") renderSecurity(main, banner);
+  else if (S.view === "artifacts") renderArtifacts(main, banner);
   else {
     const t = tabs().find((x) => x.id === S.view);
     if (t && t.kind === "catalog") renderCatalog(main, t);
@@ -422,6 +429,126 @@ function renderChanges(main, banner) {
     '<div class="fc-row" style="margin-top:10px;justify-content:flex-end"><button class="fc-btn go" data-act="add-note">Send to Linear</button></div></div>' +
     '<div class="fc-panel"><div class="fc-wh"><h3>Done</h3><span class="count">' + pad(done.length) + "</span></div>" + (done.length ? done.map((i) => pillHtml(i, "Done " + ago(i.updatedAt))).join("") : '<div class="fc-empty">Nothing done yet.</div>') + "</div>";
 }
+/* ---------- security & artifacts (Console rooms, every project) ---------- */
+function projectName() {
+  const p = S.projects.find((x) => x.id === S.projectId);
+  return C().title || (p && p.name) || "this project";
+}
+const SEC_LABEL = { none: "No threat", high: "High threat", consider: "Consideration", safe: "Safe" };
+const SEC_SUBS = [["library", "Threat library"], ["audits", "Audits"], ["runs", "Runs"], ["findings", "Findings"]];
+const SEC_TYPES = [["all", "All"], ["threat", "Threats"], ["vector", "Vectors"], ["audit", "Audits"]];
+async function loadSecurity() {
+  const id = S.projectId;
+  if (!id || S.secLoading === id) return;
+  S.secLoading = id;
+  let sec;
+  try { sec = await api("/api/console/security?project=" + encodeURIComponent(id)); }
+  catch (e) { sec = { library: { syncedAt: null, entries: [] }, ratings: {}, canRate: false, error: e.message }; }
+  if (S.secLoading === id) S.secLoading = "";
+  if (S.projectId !== id) return;
+  S.sec = { ...sec, project: id };
+  if (S.view === "security") render();
+}
+const secStatus = (id) => (S.sec && S.sec.ratings[id] && S.sec.ratings[id].status) || "none";
+const secDot = (k) => '<i class="fc-sdot ' + esc(k) + '" role="img" aria-label="' + esc(SEC_LABEL[k] || k) + '" title="' + esc(SEC_LABEL[k] || k) + '"></i>';
+function shortDate(t) {
+  const d = new Date(t); if (!t || isNaN(d)) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+function renderSecurity(main, banner) {
+  const X = S.sec && S.sec.project === S.projectId ? S.sec : null;
+  if (!X) loadSecurity();
+  const sub = S.secSub || "library";
+  const subs = '<div class="fc-chips mb" role="tablist" aria-label="Security sections">' + SEC_SUBS.map(([k, l]) =>
+    '<button class="fc-chip' + (sub === k ? " on" : "") + '" role="tab" aria-selected="' + (sub === k) + '" data-act="sec-sub" data-k="' + k + '">' + esc(l) + "</button>").join("") + "</div>";
+  const err = X && X.error ? '<div class="fc-banner bad">' + esc(X.error) + "</div>" : "";
+  if (!X) { main.innerHTML = banner + subs + '<p class="fc-empty">Loading security…</p>'; return; }
+  if (sub !== "library") {
+    const soon = { audits: "No audits yet. Audits run once the security agents are set up for " + projectName() + ".",
+      runs: "No runs yet. Each security agent run shows here, with a way to run it again.",
+      findings: "No findings yet. Findings stay on this computer in .forge/security/, never in git." }[sub];
+    main.innerHTML = banner + subs + err + '<div class="fc-panel"><div class="fc-empty">' + esc(soon) + "</div></div>";
+    return;
+  }
+  const entries = X.library.entries || [];
+  const count = (k) => entries.filter((e) => secStatus(e.id) === k).length;
+  const stat = (label, value, c) => '<div class="fc-stat' + (c ? " " + c : "") + '"><span class="fc-label">' + esc(label) + "</span><b>" + esc(value) + "</b></div>";
+  const stats = '<div class="fc-telemetry">' + stat("Tracked", pad(entries.length)) + stat("High threat", pad(count("high")), "sec-high") +
+    stat("Consider", pad(count("consider")), "sec-consider") + stat("Safe", pad(count("safe")), "sec-safe") + stat("Library synced", X.library.syncedAt ? ago(X.library.syncedAt) : "Never") + "</div>";
+  const foot = '<p class="fc-sec-foot">The library fills from OWASP, CISA KEV, NVD and MITRE ATT&amp;CK. New entries arrive unrated for your review. A rating turns green only when a passing audit backs it.</p>';
+  if (!entries.length) {
+    main.innerHTML = banner + subs + err + stats + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
+      '<div class="fc-empty">The threat library is empty on this computer. It fills when the library sync runs; nothing is rated for ' + esc(projectName()) + " yet.</div></div>" + foot;
+    return;
+  }
+  const type = S.secType || "all", q = (S.query.security || "").toLowerCase();
+  const shown = entries.filter((e) => (type === "all" || e.type === type) &&
+    (!q || q.split(/\s+/).every((w) => [e.name, e.type, e.source, e.short, e.long].concat(e.vectors).join(" ").toLowerCase().includes(w))));
+  const chips = SEC_TYPES.map(([k, l]) => '<button class="fc-chip' + (type === k ? " on" : "") + '" data-act="sec-type" data-k="' + k + '">' + esc(l) + "</button>").join("");
+  const keepFocus = document.activeElement && document.activeElement.id === "fc-q-security";
+  const controls = '<div class="fc-tcontrols"><input type="search" id="fc-q-security" data-tab="security" placeholder="Search threats, vectors, audits…" value="' + esc(S.query.security || "") + '" aria-label="Search threats, vectors and audits"><div class="fc-chips">' + chips + "</div></div>";
+  if (!entries.some((e) => e.id === S.secSel)) S.secSel = (shown[0] || entries[0]).id;
+  const rows = shown.map((e) => '<button class="fc-threat' + (e.id === S.secSel ? " on" : "") + '" data-act="sec-pick" data-id="' + esc(e.id) + '"' + (e.id === S.secSel ? ' aria-current="true"' : "") + ">" +
+    '<span class="m"><span class="n">' + esc(e.name) + '<span class="fc-tag ty">' + esc(e.type) + "</span></span>" + (e.short ? "<small>" + esc(e.short) + "</small>" : "") + "</span>" +
+    '<span class="src">' + esc(e.source) + "</span>" + secDot(secStatus(e.id)) + "</button>").join("");
+  const d = entries.find((e) => e.id === S.secSel), r = (X.ratings[d.id]) || null, cur = secStatus(d.id);
+  const done = new Set((r && r.roadmapDone) || []);
+  const radios = ["none", "high", "consider", "safe"].map((k) => '<button class="fc-srate' + (cur === k ? " on" : "") + '" data-act="sec-rate" data-k="' + k + '"' +
+    (cur === k ? ' aria-pressed="true"' : ' aria-pressed="false"') + (X.canRate ? "" : " disabled") + ">" + secDot(k) + esc(SEC_LABEL[k]) + "</button>").join("");
+  const msg = S.secMsg && S.secMsg.id === d.id ? '<p class="fc-smsg" role="alert">' + esc(S.secMsg.text) + "</p>" : "";
+  const note = r && r.note ? '<p class="fc-smsg">' + esc(r.note) + "</p>" : "";
+  const seen = r && r.audit && cur === "safe" ? "Audit passed" + (r.audit.ranAt ? " · " + shortDate(r.audit.ranAt) : "") :
+    r && r.reviewedAt ? "Reviewed by " + (r.reviewedBy || "someone") + " · " + shortDate(r.reviewedAt) : "Not reviewed yet";
+  const detail = '<aside class="fc-panel fc-sdetail" aria-label="' + esc(d.name) + '">' +
+    '<div class="fc-label acc">' + esc(d.type) + (d.source ? " · " + esc(d.source) : "") + "</div><h2>" + esc(d.name) + "</h2>" + (d.long || d.short ? "<p>" + esc(d.long || d.short) + "</p>" : "") +
+    '<div class="fc-label">What this means for ' + esc(projectName()) + '</div><div class="fc-srates">' + radios + "</div>" + msg + note +
+    (X.canRate ? "" : '<p class="fc-smsg dim">Ratings can only be changed in the Console on the computer that runs Forge.</p>') +
+    (d.vectors.length ? '<div class="fc-label">Threat vectors</div><ul class="fc-slist">' + d.vectors.map((v) => "<li>" + esc(v) + "</li>").join("") + "</ul>" : "") +
+    (d.roadmap.length ? '<div class="fc-label">Success roadmap</div><ul class="fc-slist road">' + d.roadmap.map((it) => '<li><button class="fc-scheck' + (done.has(it.id) ? " on" : "") + '" role="checkbox" aria-checked="' + done.has(it.id) + '" data-act="sec-road" data-k="' + esc(it.id) + '"' + (X.canRate ? "" : " disabled") + ">" +
+      '<span class="bx" aria-hidden="true">' + (done.has(it.id) ? "[x]" : "[ ]") + "</span>" + esc(it.text) + "</button></li>").join("") + "</ul>" : "") +
+    '<div class="fc-row"><button class="fc-btn" disabled title="Audits run once the security agents are set up.">Run audit</button><span class="fc-sseen">' + esc(seen) + "</span></div></aside>";
+  main.innerHTML = banner + subs + err + stats + controls +
+    '<div class="fc-sgrid"><section class="fc-panel fc-slist-wrap" aria-label="Threat library">' + (rows || '<p class="fc-empty">Nothing matches. Clear the search or pick another filter.</p>') + "</section>" + detail + "</div>" + foot;
+  if (keepFocus) { const el = $("q-security"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+}
+async function secPost(path, body) {
+  S.secMsg = null;
+  try {
+    const { rating } = await api(path, { project: S.projectId, id: S.secSel, ...body });
+    S.sec.ratings[S.secSel] = rating;
+  } catch (e) { S.secMsg = { id: S.secSel, text: e.message }; }
+  render();
+}
+async function loadArtifacts() {
+  const id = S.projectId;
+  if (!id || S.artLoading === id) return;
+  S.artLoading = id;
+  let art;
+  try { art = await api("/api/console/artifacts?project=" + encodeURIComponent(id)); }
+  catch (e) { art = { items: [], errors: [e.message], categories: {} }; }
+  if (S.artLoading === id) S.artLoading = "";
+  if (S.projectId !== id) return;
+  S.art = { ...art, project: id };
+  if (S.view === "artifacts") render();
+}
+function renderArtifacts(main, banner) {
+  const A = S.art && S.art.project === S.projectId ? S.art : null;
+  if (!A) loadArtifacts();
+  const items = (A && A.items) || [], cats = (A && A.categories) || {};
+  const hint = '<p class="fc-hint">Mockups, docs, whiteboards, slides and reports for ' + esc(projectName()) + ', kept in the project\'s own repo at .forge/artifacts/ so any agent can read them.</p>';
+  const errs = A && A.errors && A.errors.length ? '<div class="fc-banner bad">' + A.errors.map(esc).join("<br>") + "</div>" : "";
+  const row = (e) => {
+    const also = (e.exports || []).filter((f) => f !== e.default);
+    return '<div class="fc-art"><div class="fc-art-main"><span class="t">' + esc(e.title) + "</span>" + (e.private ? '<span class="fc-tag bad">Private</span>' : "") +
+      '<small>' + esc(((cats[e.category] && cats[e.category].label) || e.category).replace(/s$/, "")) + " · " + esc(e.source) + (e.description ? " · " + esc(e.description) : "") + "</small>" +
+      (e.warnings && e.warnings.length ? '<small class="warn">' + e.warnings.map(esc).join(" ") + "</small>" : "") + "</div>" +
+      '<span class="fc-art-fmt"><b>' + esc(String(e.default).toUpperCase()) + "</b>" + (also.length ? "also " + esc(also.join(", ").toUpperCase()) : "only format") + "</span></div>";
+  };
+  const body = !A ? '<div class="fc-empty">Loading artifacts…</div>'
+    : items.length ? items.map(row).join("")
+    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project.") + "</div>";
+  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">' + pad(items.length) + "</span></div>" + hint + errs + body + "</div>";
+}
 async function sendChange(target, summary) {
   if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }
   try { const r = await api("/api/console/change", { project: S.projectId, target, summary }); toast("Sent as " + (r.id || "a Linear card")); loadBoard(true); return true; }
@@ -589,6 +716,11 @@ document.addEventListener("click", async (e) => {
   else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
   else if (a === "refresh") { toast(isLocalBoard() ? "Refreshing local board" : "Refreshing from Linear"); loadBoard(); }
   else if (a === "theme") setTheme(theme() === "dark" ? "light" : "dark");
+  else if (a === "sec-sub") { S.secSub = t.dataset.k; render(); }
+  else if (a === "sec-type") { S.secType = t.dataset.k; render(); }
+  else if (a === "sec-pick") { S.secSel = t.dataset.id; S.secMsg = null; render(); }
+  else if (a === "sec-rate") { if (S.sec && S.sec.canRate) secPost("/api/console/security/rate", { status: t.dataset.k }); }
+  else if (a === "sec-road") { if (S.sec && S.sec.canRate) secPost("/api/console/security/roadmap", { item: t.dataset.k, done: t.getAttribute("aria-checked") !== "true" }); }
 });
 document.addEventListener("keydown", (e) => {
   if (!mounted) return;
