@@ -395,7 +395,13 @@
       this.maybeTour();
       checkUpdate(false);
       refreshBadges();
-      setInterval(() => { checkUpdate(false); refreshBadges(); }, 6 * 3600000);
+      // A new release shows within about 15 minutes, and right away when you come back
+      // to the tab after a while.
+      let last = Date.now();
+      const recheck = () => { last = Date.now(); checkUpdate(false); };
+      setInterval(recheck, 15 * 60000);
+      setInterval(refreshBadges, 6 * 3600000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 5 * 60000) recheck(); });
     },
     /** Show the walkthrough once, the first time the Console opens. */
     maybeTour() {
