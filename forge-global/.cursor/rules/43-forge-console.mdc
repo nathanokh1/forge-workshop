@@ -41,7 +41,7 @@ The Console is private. It shows project state. Any token that reads Linear stay
 
 You do not ask the Approver to check whether Forge is running.
 
-- **Login:** agentmemory (port 8765), and the Console server if the Approver turned on autostart. Neither spends model tokens.
+- **Login:** agentmemory (port 8765), and on Windows the Forge tray icon (`scripts/windows/forge-tray.ps1`, started hidden by `forge-tray.vbs`) if the Approver turned on "Start Forge when Windows starts". The tray keeps the Console running with no windows and can pause it: `GET /api/console/status`, `POST /api/console/pause {paused}` (no update checks, no automatic library sync; kept in `console-paused` beside config.json) and `POST /api/console/stop`. Every child process the Console starts passes `windowsHide: true`, so nothing flashes on Windows. Neither spends model tokens.
 - **Chat opens in a project that already has `memory/ops`:** run `forge-start` for that project. Hub and orchestrator for that folder only. The session hook opens the Console, not the local Hub.
 - **Brand-new folder:** one "start using Forge" (`forge-go`). Not every chat.
 - **Never:** start every project's orchestrator at boot. That spends tokens with nobody watching.

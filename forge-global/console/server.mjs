@@ -30,6 +30,16 @@ import { CATEGORIES, readArtifacts } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
 
+// Paused (from the tray or the Console): no update checks and no automatic library sync.
+// Kept in a file beside config.json so it survives a restart.
+const pausedFile = () => path.join(path.dirname(findForgeConfig().path), "console-paused");
+function isPaused() { try { return fs.existsSync(pausedFile()); } catch { return false; } }
+function setPaused(on) {
+  const f = pausedFile();
+  if (on) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, new Date().toISOString() + "\n"); }
+  else if (fs.existsSync(f)) fs.unlinkSync(f);
+}
+
 // One sync at a time; the button and the weekly check share it.
 let syncRunning = null;
 let lastSync = null;
@@ -43,6 +53,7 @@ function runSecuritySync() {
 }
 function syncIfDue() {
   try {
+    if (isPaused()) return;
     if (syncDue(libraryPath(findForgeConfig().path))) runSecuritySync().catch((e) => console.error("Library sync:", e.message || e));
   } catch (e) {
     console.error("Library sync:", e.message || e);
@@ -355,10 +366,38 @@ export function createConsoleServer() {
     if (req.method === "GET" && url.pathname === "/api/console/update") {
       // Asking GitHub takes a moment, so remember the answer for 10 minutes unless asked fresh.
       const fresh = url.searchParams.get("fresh") === "1";
+      if (!fresh && isPaused()) {
+        send(res, 200, { current: releaseStatus({ fetch: false }).current, latest: "", available: false, reason: "paused" });
+        return;
+      }
       if (fresh || !updateCache || Date.now() - updateCache.at > 600000) {
         updateCache = { at: Date.now(), data: releaseStatus({ fetch: true }) };
       }
       send(res, 200, { ...updateCache.data, current: releaseStatus({ fetch: false }).current });
+      return;
+    }
+
+    // For the tray: is it up, is it paused, which version.
+    if (req.method === "GET" && url.pathname === "/api/console/status") {
+      send(res, 200, { ok: true, paused: isPaused(), version: releaseStatus({ fetch: false }).current, pid: process.pid });
+      return;
+    }
+
+    if (req.method === "POST" && (url.pathname === "/api/console/pause" || url.pathname === "/api/console/stop")) {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      if (url.pathname.endsWith("/stop")) {
+        send(res, 200, { ok: true, stopping: true });
+        setTimeout(() => process.exit(0), 200);
+        return;
+      }
+      try {
+        const body = await readBody(req);
+        setPaused(body.paused === true);
+        send(res, 200, { ok: true, paused: isPaused() });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Bad request." });
+      }
       return;
     }
 

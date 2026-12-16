@@ -78,6 +78,8 @@ forge-console -InstallAutostart   # optional; off by default
 forge-console -RemoveAutostart
 ```
 
+On Windows, the Forge icon on the Desktop and Start Menu starts a **tray icon** that keeps the Console running in the background with no terminal windows. Right-click it to open the Console, pause background checks (update checks and the library sync), start, stop or restart the Console, quit, or open Settings to turn "Start Forge when Windows starts" on or off. `forge-console -InstallAutostart` turns on the same setting.
+
 ```bash
 forge-console
 forge-console --background
