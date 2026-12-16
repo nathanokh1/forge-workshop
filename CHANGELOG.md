@@ -2,6 +2,22 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.8 (2026-12-16)
+
+### In plain words
+
+- Two new rooms in every project: **Security** and **Artifacts**. They sit right after Changes, and Projects is always last.
+- Security keeps a threat library and lets you rate each threat. A threat can only be marked safe when a passing audit is linked to it.
+- Artifacts lists the mockups, docs and other files saved in a project's `.forge/artifacts/` folder.
+- `forge-update` puts the Forge Console icon back on your Windows desktop and Start Menu if it went missing.
+
+### Details
+
+- **Security:** threat library (threats, vectors, audits) read from `security/library.json` beside your Forge config. Ratings and findings live in each project's `.forge/security/`, which is always gitignored. Forge adds that rule for you, and `forge-init` adds it to new projects. Ratings can only be changed from this computer.
+- **Artifacts:** reads `.forge/artifacts/manifest.json`, checks file paths, flags missing previews and private files that git already tracks, and keeps the folder's `.gitignore` and LFS rules in step with the manifest.
+- **Tab ids** `security`, `artifacts` and the other Console rooms are reserved, so a project tab can't replace them.
+- **Windows:** `forge-update` re-creates the desktop and Start Menu shortcuts on every run, like the Mac app.
+
 ## v0.1.7 (2026-12-11)
 
 ### In plain words
