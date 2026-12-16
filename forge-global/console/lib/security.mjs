@@ -4,7 +4,8 @@
  * Library (one per computer, shared by every project): <config dir>/security/library.json
  *   { version: 1, syncedAt, entries: [{ id, name, type, source, short, long, vectors, roadmap }] }
  *   type: threat | vector | audit. roadmap: [{ id, text }] (plain strings are accepted).
- *   It starts empty; the library sync fills it from OWASP, CISA KEV, NVD and MITRE ATT&CK.
+ *   lib/security-sync.mjs fills it: OWASP Top 10 and OWASP LLM Top 10 (shipped with Forge)
+ *   plus recent CISA KEV entries. Each entry keeps addedAt, the first time it was synced.
  *
  * Per project, in <project>/.forge/security/ (gitignored, never committed):
  *   ratings.json  { version: 1, ratings: { [entryId]: { status, roadmapDone, reviewedBy, reviewedAt, audit } } }
@@ -51,7 +52,9 @@ export function normalizeEntry(e) {
   if (!e || typeof e !== "object" || !ID_RE.test(String(e.id || "")) || !str(e.name).trim() || !TYPES.includes(e.type)) return null;
   const roadmap = (Array.isArray(e.roadmap) ? e.roadmap : []).map((r, n) =>
     typeof r === "string" ? { id: "r" + (n + 1), text: r } : r && ID_RE.test(String(r.id || "")) && str(r.text) ? { id: r.id, text: r.text } : null).filter(Boolean);
-  return { id: e.id, name: e.name.trim(), type: e.type, source: str(e.source), short: str(e.short), long: str(e.long), vectors: strList(e.vectors), roadmap };
+  const out = { id: e.id, name: e.name.trim(), type: e.type, source: str(e.source), short: str(e.short), long: str(e.long), vectors: strList(e.vectors), roadmap };
+  if (str(e.addedAt)) out.addedAt = e.addedAt;
+  return out;
 }
 
 export function readLibrary(file) {

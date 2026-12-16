@@ -28,6 +28,26 @@ import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
 import { CATEGORIES, readArtifacts } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
+import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
+
+// One sync at a time; the button and the weekly check share it.
+let syncRunning = null;
+let lastSync = null;
+function runSecuritySync() {
+  if (!syncRunning) {
+    syncRunning = syncLibrary({ file: libraryPath(findForgeConfig().path) })
+      .then((r) => { lastSync = r; return r; })
+      .finally(() => { syncRunning = null; });
+  }
+  return syncRunning;
+}
+function syncIfDue() {
+  try {
+    if (syncDue(libraryPath(findForgeConfig().path))) runSecuritySync().catch((e) => console.error("Library sync:", e.message || e));
+  } catch (e) {
+    console.error("Library sync:", e.message || e);
+  }
+}
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FORGE_CONSOLE_PORT || 8771);
@@ -466,9 +486,21 @@ export function createConsoleServer() {
           if (entry.path) ratings = readRatings(entry.path);
         }
         // Ratings change only from this computer; a hosted Console shows them read-only.
-        send(res, 200, { library, ratings, statuses: STATUSES, canRate: LOOPBACK && id !== GUIDE_ID });
+        send(res, 200, { library, ratings, statuses: STATUSES, canRate: LOOPBACK && id !== GUIDE_ID, canSync: LOOPBACK, syncing: !!syncRunning, lastSync });
       } catch (err) {
         send(res, 502, { error: err.message || "Security did not load." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/security/sync") {
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const result = await runSecuritySync();
+        send(res, result.total ? 200 : 502, result.total ? result : { ...result, error: result.errors.join(" ") || "Nothing was synced." });
+      } catch (err) {
+        send(res, 502, { error: err.message || "Library sync failed." });
       }
       return;
     }
@@ -501,7 +533,9 @@ export function createConsoleServer() {
         const snap = await ensureSnapshot();
         const entry = (snap.projects || []).find((p) => p.id === id);
         if (!entry) { send(res, 400, { error: "Pick a project." }); return; }
-        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES });
+        // The folder it read, so an empty tab says where it looked. Only on this computer.
+        const where = LOOPBACK && entry.path ? { folder: path.join(entry.path, ".forge", "artifacts") } : {};
+        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES, ...where });
       } catch (err) {
         send(res, 502, { error: err.message || "Artifacts did not load." });
       }
@@ -663,6 +697,12 @@ if (isMain) {
       console.error(err?.message || String(err));
       process.exit(1);
     }
+  }
+
+  if (bound > 0 && process.env.FORGE_SECURITY_AUTOSYNC !== "0") {
+    // Fill the threat library soon after start, then check daily; it re-syncs weekly.
+    setTimeout(syncIfDue, 5000).unref();
+    setInterval(syncIfDue, 86400000).unref();
   }
 
   if (bound === 0) {

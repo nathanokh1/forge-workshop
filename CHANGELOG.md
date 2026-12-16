@@ -2,6 +2,21 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.12 (2026-12-16)
+
+### In plain words
+
+- Security has a Sync library button. It fills the threat library with the OWASP Top 10, the OWASP Top 10 for AI (LLM) apps, and vulnerabilities CISA says are being exploited right now. It also syncs on its own when the Console starts and every 7 days after.
+- New threats show a New tag until you rate them. The sync never rates anything for you.
+- When a project's Artifacts tab is empty, it now says which folder it looked in, so you can tell if the project points at the wrong copy.
+
+### Details
+
+- New `lib/security-sync.mjs` and `forge-global/security/owasp.json`. KEV entries come from cisa.gov (last 90 days, up to 50). If cisa.gov can't be reached, OWASP is still added and the Console shows the error.
+- `POST /api/console/security/sync` (this computer only). `GET /api/console/security` adds `canSync`, `syncing` and `lastSync`.
+- `GET /api/console/artifacts` adds `folder` on this computer.
+- The Security text no longer mentions NVD or MITRE ATT&CK; those aren't synced.
+
 ## v0.1.11 (2026-12-16)
 
 ### In plain words
