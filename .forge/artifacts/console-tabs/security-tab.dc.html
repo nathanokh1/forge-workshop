@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forge Console, Security tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap">
+<style>
+body{margin:0;background:#0A0A0B}
+a{color:#D4AF5A;text-decoration:none}a:hover{color:#E9C97A}
+.tk{position:relative}
+.tk::after{content:"";position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-right:1px solid #C9A24A;border-bottom:1px solid #C9A24A}
+.mono{font-family:'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="min-height: 1180px; background: #0A0A0B; color: #E8E6E1; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px; padding: 18px 40px; border-bottom: 1px solid #1F1F22">
+<div class="mono" style="color: #C9A24A; font-size: 17px; letter-spacing: 0.25em; flex: 1 1 auto">N · OKH</div>
+<div class="mono" style="display: flex; flex-wrap: wrap; gap: 28px; font-size: 14px; letter-spacing: 0.12em; color: #B9B6AE"><span>HOME</span><span>CREATIVE</span><span>AI &amp; DEV</span><span>ENTERPRISE</span><span>CONTACT</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; padding: 20px 40px 0">
+<div style="flex: 1 1 300px">
+<div class="mono" style="color: #C9A24A; font-size: 11px; letter-spacing: 0.2em">FORGE · MISSION CONTROL</div>
+<h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 400; font-size: 34px">Forge</h1>
+</div>
+<label class="mono" style="display: flex; flex-direction: column; gap: 4px; border: 1px solid #2A2A2E; padding: 6px 8px; font-size: 10px; letter-spacing: 0.2em; color: #8F8C85">PROJECT
+<select style="background: #0A0A0B; color: #E8E6E1; border: 1px solid #C9A24A; padding: 4px 6px; font: 500 14px Inter, sans-serif; min-width: 150px"><option>Forge</option><option>Portfolio site</option><option>my-app</option></select></label>
+<div class="mono" style="border: 1px solid #2A2A2E; padding: 6px 10px; font-size: 10px; letter-spacing: 0.2em; color: #8F8C85">LOCAL<div style="font-size: 14px; color: #E8E6E1; letter-spacing: 0.05em; margin-top: 4px">14:23:48</div></div>
+<div class="mono" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #B9B6AE; padding-bottom: 12px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #7BC67B"></span>Linear · just now</div>
+</div>
+<nav class="mono" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 16px 40px 0; border-bottom: 1px solid #1F1F22; font-size: 12px; letter-spacing: 0.14em">
+<a href="#" style="padding: 12px 14px; color: #8F8C85"><span style="color: #7A766E">01</span> OVERVIEW</a>
+<a href="#" style="padding: 12px 14px; color: #8F8C85"><span style="color: #7A766E">02</span> BOARD</a>
+<a href="#" style="padding: 12px 14px; color: #8F8C85"><span style="color: #7A766E">03</span> FLOWS</a>
+<a href="#" style="padding: 12px 14px; color: #8F8C85"><span style="color: #7A766E">04</span> FEATURES</a>
+<a href="#" style="padding: 12px 14px; color: #8F8C85"><span style="color: #7A766E">05</span> GLOSSARY</a>
+<a href="#" style="padding: 12px 14px; color: #8F8C85"><span style="color: #7A766E">06</span> CHANGES</a>
+<a href="#" style="padding: 12px 14px; color: #E8E6E1; border-bottom: 2px solid #C9A24A"><span style="color: #C9A24A">07</span> SECURITY</a>
+<a href="Artifacts.dc.html" style="padding: 12px 14px; color: #8F8C85"><span style="color: #7A766E">08</span> ARTIFACTS</a>
+</nav>
+<main style="padding: 22px 40px 40px; display: flex; flex-direction: column; gap: 18px">
+<div class="mono" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; letter-spacing: 0.16em">
+<span style="border: 1px solid #C9A24A; color: #E8E6E1; padding: 6px 12px">THREAT LIBRARY</span>
+<span style="border: 1px solid #2A2A2E; color: #8F8C85; padding: 6px 12px">AUDITS</span>
+<span style="border: 1px solid #2A2A2E; color: #8F8C85; padding: 6px 12px">RUNS</span>
+<span style="border: 1px solid #2A2A2E; color: #8F8C85; padding: 6px 12px">FINDINGS</span>
+</div>
+<section style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+<div class="tk" style="background: #111113; border: 1px solid #2A2A2E; padding: 14px 16px"><div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85">TRACKED</div><div class="mono" style="font-size: 28px; margin-top: 6px">{{nAll}}</div></div>
+<div class="tk" style="background: #111113; border: 1px solid #2A2A2E; padding: 14px 16px"><div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85">HIGH THREAT</div><div class="mono" style="font-size: 28px; margin-top: 6px; color: #F0686C">{{nHigh}}</div></div>
+<div class="tk" style="background: #111113; border: 1px solid #2A2A2E; padding: 14px 16px"><div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85">CONSIDER</div><div class="mono" style="font-size: 28px; margin-top: 6px; color: #F5A524">{{nCons}}</div></div>
+<div class="tk" style="background: #111113; border: 1px solid #2A2A2E; padding: 14px 16px"><div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85">SAFE</div><div class="mono" style="font-size: 28px; margin-top: 6px; color: #7BC67B">{{nSafe}}</div></div>
+<div class="tk" style="background: #111113; border: 1px solid #2A2A2E; padding: 14px 16px"><div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85">LIBRARY SYNCED</div><div class="mono" style="font-size: 28px; margin-top: 6px">2D AGO</div></div>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<input aria-label="Search threats, vectors and audits" placeholder="Search threats, vectors, audits…" style="flex: 1 1 320px; background: #111113; border: 1px solid #2A2A2E; color: #E8E6E1; padding: 11px 14px; font: 14px Inter, sans-serif">
+<div class="mono" style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; letter-spacing: 0.14em; color: #8F8C85">
+<span style="border: 1px solid #C9A24A; color: #E8E6E1; padding: 8px 10px">ALL</span><span style="border: 1px solid #2A2A2E; padding: 8px 10px">THREATS</span><span style="border: 1px solid #2A2A2E; padding: 8px 10px">VECTORS</span><span style="border: 1px solid #2A2A2E; padding: 8px 10px">AUDITS</span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+<section class="tk" style="flex: 999 1 520px; min-width: 0; background: #111113; border: 1px solid #2A2A2E">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+<button onClick="{{it.pick}}" style="{{it.rowStyle}}">
+<span style="flex: 1 1 auto; min-width: 0">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-size: 15px; color: #E8E6E1">{{it.name}}</span><span class="mono" style="font-size: 10px; letter-spacing: 0.14em; color: #8FB4E8; border: 1px solid #355079; padding: 2px 6px">{{it.type}}</span></span>
+<span style="display: block; color: #A19E96; font-size: 13px; margin-top: 4px; line-height: 1.4">{{it.short}}</span>
+</span>
+<span class="mono" style="font-size: 11px; color: #6E6B65; white-space: nowrap">{{it.src}}</span>
+<span style="{{it.dot}}"></span>
+</button>
+</sc-for>
+</section>
+<aside class="tk" style="flex: 1 1 380px; min-width: 0; background: #111113; border: 1px solid #2A2A2E; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div>
+<div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #C9A24A">{{d.type}} · {{d.src}}</div>
+<h2 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 400; font-size: 26px">{{d.name}}</h2>
+<p style="margin: 8px 0 0; color: #B9B6AE; line-height: 1.5">{{d.long}}</p>
+</div>
+<div>
+<div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85; margin-bottom: 8px">WHAT THIS MEANS FOR FORGE</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{radios}}" as="r" hint-placeholder-count="4">
+<button onClick="{{r.pick}}" style="{{r.box}}"><span style="{{r.dot}}"></span>{{r.label}}</button>
+</sc-for>
+</div>
+</div>
+<div>
+<div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85; margin-bottom: 8px">THREAT VECTORS</div>
+<sc-for list="{{d.vectors}}" as="v" hint-placeholder-count="3">
+<div style="padding: 7px 0; border-top: 1px solid #1F1F22; color: #D6D3CC; line-height: 1.4">{{v}}</div>
+</sc-for>
+</div>
+<div>
+<div class="mono" style="font-size: 10px; letter-spacing: 0.2em; color: #8F8C85; margin-bottom: 8px">SUCCESS ROADMAP</div>
+<sc-for list="{{d.road}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid #1F1F22; line-height: 1.4"><span class="mono" style="{{s.mark}}">{{s.box}}</span><span style="color: #D6D3CC">{{s.text}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<button class="mono" style="background: transparent; color: #E8E6E1; border: 1px solid #C9A24A; padding: 10px 14px; font-size: 12px; letter-spacing: 0.12em; min-height: 44px">RUN AUDIT</button>
+<span class="mono" style="font-size: 11px; color: #6E6B65">{{d.seen}}</span>
+</div>
+</aside>
+</div>
+<div class="mono" style="font-size: 11px; color: #6E6B65; line-height: 1.6">Library syncs weekly from OWASP, CISA KEV, NVD and MITRE ATT&amp;CK. New entries arrive unrated for your review. Ratings turn green only when a passing audit backs them.</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+const C = { none: '#4A4A50', high: '#F0686C', consider: '#F5A524', safe: '#7BC67B' };
+const L = { none: 'No threat', high: 'High threat', consider: 'Consideration', safe: 'Safe' };
+const data = [
+{ id: 'pi', name: 'Prompt injection', type: 'THREAT', src: 'OWASP LLM01', st: 'high', short: 'Text in files, pages or tool output steers an agent into actions you never asked for.', long: 'Agents read untrusted content all day: repos, web pages, tool results. Injected instructions can make an agent leak secrets, edit the wrong files or call tools on its own.', vectors: ['Hidden instructions in a README or issue', 'Poisoned web page fetched during research', 'Tool output that impersonates the user'], road: [{ t: 'Fence untrusted content as data in every prompt', ok: true }, { t: 'Require approval for writes outside the project', ok: false }, { t: 'Red agent runs an injection suite each release', ok: false }], seen: 'Reviewed by Red agent · Dec 14' },
+{ id: 'ag', name: 'Excessive agency', type: 'THREAT', src: 'OWASP LLM06', st: 'high', short: 'Agents hold more tool access or permissions than the task needs.', long: 'Broad shell, network or credential access turns any mistake or injection into real damage.', vectors: ['Shell access with no folder scope', 'Long-lived tokens shared across agents', 'Auto-approve left on'], road: [{ t: 'Scope tools per role in the Charter', ok: true }, { t: 'Short-lived, per-agent credentials', ok: false }, { t: 'Log every privileged call', ok: false }], seen: 'Reviewed by Red agent · Dec 14' },
+{ id: 'sc', name: 'Supply chain package', type: 'VECTOR', src: 'MITRE T1195', st: 'consider', short: 'A malicious or hijacked dependency runs code at install time.', long: 'Agents install packages quickly and often. A typosquatted or compromised package can run code on the machine.', vectors: ['Typosquatted package names', 'Install scripts', 'Unpinned versions'], road: [{ t: 'Pin versions with a lockfile', ok: true }, { t: 'Block install scripts by default', ok: false }, { t: 'Weekly dependency audit', ok: true }], seen: 'Reviewed by Verifier · Dec 12' },
+{ id: 'mcp', name: 'Data exfiltration via MCP', type: 'VECTOR', src: 'OWASP LLM02', st: 'consider', short: 'A connected tool sends project data somewhere it should not go.', long: 'Every MCP server is a path out of the project. A compromised or careless server can carry code, notes or keys away.', vectors: ['Third-party MCP server with network access', 'Artifacts endpoint exposed beyond localhost', 'Prompt asking an agent to post files'], road: [{ t: 'Bind the Forge MCP endpoint to localhost', ok: true }, { t: 'Allowlist servers per project', ok: false }, { t: 'Scope the endpoint to the open project', ok: true }], seen: 'Reviewed by Red agent · Dec 13' },
+{ id: 'sec', name: 'Secrets in repo or logs', type: 'THREAT', src: 'OWASP A02', st: 'safe', short: 'Keys or tokens land in git history, logs or a public repo.', long: 'forge-workshop is public, so anything committed is visible. Secrets scanning runs on every push.', vectors: ['.env committed by an agent', 'Token printed in a log', 'Key pasted into an artifact'], road: [{ t: 'Secrets scan on every push', ok: true }, { t: '.forge/security/ gitignored', ok: true }, { t: 'Rotate any key that ever leaked', ok: true }], seen: 'Audit passed · Dec 15' },
+{ id: 'cve', name: 'Dependency CVEs', type: 'AUDIT', src: 'NVD · CISA KEV', st: 'safe', short: 'Known vulnerabilities in packages the project depends on.', long: 'Checked against NVD and the CISA Known Exploited list on every run.', vectors: ['Outdated transitive packages', 'Exploited-in-the-wild CVEs'], road: [{ t: 'Daily scan against NVD', ok: true }, { t: 'Auto PR for patch versions', ok: true }, { t: 'Block release on a known exploited CVE', ok: true }], seen: 'Audit passed · Dec 15' },
+{ id: 'auth', name: 'Console access control', type: 'THREAT', src: 'OWASP A01', st: 'consider', short: 'Someone reaches the Console or its API without being you.', long: 'The Console is on a public site. Its pages and actions need to check who is asking.', vectors: ['Unauthenticated API routes', 'Guessable project ids in the URL'], road: [{ t: 'Sign-in on every Console route', ok: false }, { t: 'Check access on the server, not the page', ok: false }], seen: 'Not yet audited' },
+{ id: 'sqli', name: 'SQL injection', type: 'THREAT', src: 'OWASP A03', st: 'none', short: 'Untrusted input changes a database query.', long: 'Forge keeps state in files, not a SQL database, so this does not apply today. Re-check if a database is added.', vectors: ['String-built queries', 'ORM raw query escapes'], road: [{ t: 'Re-rate if a database is added', ok: false }], seen: 'Marked not applicable · Dec 10' }
+];
+const status = this.state.status || {};
+const sel = this.state.sel || 'pi';
+const stOf = (x) => status[x.id] || x.st;
+const dot = (k, s) => 'flex: 0 0 auto; width: ' + s + 'px; height: ' + s + 'px; border-radius: 50%; box-sizing: border-box; ' + (k === 'none' ? 'border: 2px solid #4A4A50; background: transparent' : 'background: ' + C[k]);
+const items = data.map((x) => ({ ...x, dot: dot(stOf(x), 14) + '; margin-top: 4px', rowStyle: 'display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; background: ' + (x.id === sel ? '#17171A' : 'transparent') + '; border: none; border-bottom: 1px solid #1F1F22; border-left: 2px solid ' + (x.id === sel ? '#C9A24A' : 'transparent') + '; padding: 14px 16px; font: inherit; color: inherit; cursor: pointer', pick: () => this.setState({ sel: x.id }) }));
+const cur = data.find((x) => x.id === sel) || data[0];
+const curSt = stOf(cur);
+const d = { ...cur, road: cur.road.map((r) => ({ text: r.t, box: r.ok ? '[x]' : '[ ]', mark: 'flex: 0 0 auto; color: ' + (r.ok ? '#7BC67B' : '#6E6B65') })) };
+const radios = ['none', 'high', 'consider', 'safe'].map((k) => ({ label: L[k], dot: dot(k, 12), box: 'display: flex; align-items: center; gap: 8px; background: ' + (curSt === k ? '#1C1C20' : 'transparent') + '; color: #E8E6E1; border: 1px solid ' + (curSt === k ? '#C9A24A' : '#2A2A2E') + '; padding: 10px 12px; font: 13px Inter, sans-serif; min-height: 44px; cursor: pointer', pick: () => this.setState({ status: { ...status, [cur.id]: k } }) }));
+const pad = (n) => (n < 10 ? '0' : '') + n;
+const count = (k) => pad(data.filter((x) => stOf(x) === k).length);
+return { items, d, radios, nAll: pad(data.length), nHigh: count('high'), nCons: count('consider'), nSafe: count('safe') };
+}
+}
+</script>
+</body>
+</html>
