@@ -2,6 +2,18 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.11 (2026-12-16)
+
+### In plain words
+
+- Projects added on Windows no longer show "docs/console/console.json is not valid JSON." Windows saved that file in a way the Console couldn't read; it now reads it either way, and new projects get a clean file.
+
+### Details
+
+- The Console, the Guide, forge-agents and the orchestrator strip a UTF-8 byte-order mark before reading JSON.
+- Windows forge-init writes console.json, memory/ops/project.json and config.json without a byte-order mark.
+- A console.json that really is broken now says what's wrong with it.
+
 ## v0.1.10 (2026-12-16)
 
 ### In plain words
@@ -162,16 +174,4 @@ First public release.
 - **The Charter:** ten fixed safety rules for every agent. Your own additions live in `001-my-charter.mdc`, which Forge never overwrites.
 - **MCP servers:** memory, GitHub and a browser are on. Filesystem, computer-use, SSH, Brave and Linear are opt in (`forge-mcp.mjs enable <name>`).
 - **Linear optional:** off by default; `memory/backlog.md` is the board until you turn it on.
-- **Updates:** `forge-update` follows tagged releases only.## v0.1.11 (2026-12-16)
-
-### In plain words
-
-- Projects added on Windows no longer show "docs/console/console.json is not valid JSON." Windows saved that file in a way the Console couldn't read; it now reads it either way, and new projects get a clean file.
-
-### Details
-
-- The Console, the Guide, forge-agents and the orchestrator strip a UTF-8 byte-order mark before reading JSON.
-- Windows forge-init writes console.json, memory/ops/project.json and config.json without a byte-order mark.
-- A console.json that really is broken now says what's wrong with it.
-
-
+- **Updates:** `forge-update` follows tagged releases only.
