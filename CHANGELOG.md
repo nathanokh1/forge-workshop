@@ -2,6 +2,17 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.13 (2026-12-16)
+
+### In plain words
+
+- Your agents now know where artifacts go. When you ask Claude Code or Cursor for a mockup, doc, plan, slides or report, it saves the file in the project's `.forge/artifacts/` folder and adds it to the list, so it shows in the Artifacts tab.
+- An empty Artifacts tab now says how to fill it.
+
+### Details
+
+- New rule `45-forge-artifacts.mdc`: when to save an artifact, the manifest format, categories and formats, and private items. Claude Code picks it up through AGENTS.md the next time it starts in a project. Cursor picks it up after `forge-init` runs again in the project.
+
 ## v0.1.12 (2026-12-16)
 
 ### In plain words
