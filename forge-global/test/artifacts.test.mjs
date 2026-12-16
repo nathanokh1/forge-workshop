@@ -111,3 +111,17 @@ test("a private item git already tracks is flagged", () => {
   const w = readArtifacts(root).items[0].warnings.join(" ");
   assert.match(w, /git already tracks shot\/s\.png/);
 });
+
+test("checkManifest runs with no file access, the same checks a website copy uses", async () => {
+  const schema = await import("../console/lib/artifacts-schema.mjs");
+  const text = fs.readFileSync(path.join(REPO, ".forge", "artifacts", "manifest.json"), "utf8");
+  const r = schema.checkManifest(text);
+  assert.equal(r.project, "forge");
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.items.length, 4);
+  assert.ok(r.items.every((i) => Array.isArray(i.warnings) && !("present" in i)));
+  const dup = JSON.parse(text); dup.items.push(dup.items[0]);
+  assert.match(schema.checkManifest(JSON.stringify(dup)).errors.join(" "), /used twice/);
+  assert.match(schema.checkManifest("{").errors[0], /not valid JSON/);
+  assert.match(schema.checkManifest("[]").errors[0], /not an object/);
+});

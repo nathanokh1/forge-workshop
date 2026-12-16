@@ -183,15 +183,16 @@ test("hosted export ships the browser files and the Guide, nothing local", async
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "forge-hosted-"));
   try {
     const r = exportHosted(out);
-    assert.deepEqual(fs.readdirSync(out).sort(), HOSTED_FILES.concat("hosted.json").sort());
+    assert.deepEqual(fs.readdirSync(out).sort(), HOSTED_FILES.concat("artifacts-schema.mjs", "hosted.json").sort());
+    assert.equal(fs.readFileSync(path.join(out, "artifacts-schema.mjs"), "utf8"), fs.readFileSync(path.join(CONSOLE, "lib", "artifacts-schema.mjs"), "utf8"));
+    assert.doesNotMatch(fs.readFileSync(path.join(out, "artifacts-schema.mjs"), "utf8"), /^import /m);
     for (const f of HOSTED_FILES) assert.equal(fs.readFileSync(path.join(out, f), "utf8"), fs.readFileSync(path.join(CONSOLE, f), "utf8"));
     const hosted = JSON.parse(fs.readFileSync(path.join(out, "hosted.json"), "utf8"));
     assert.equal(hosted.version, fs.readFileSync(path.join(CONSOLE, "..", "..", "VERSION"), "utf8").trim());
     assert.equal(r.version, hosted.version);
     assert.ok(hosted.articles.length > 0 && hosted.articles.every((a) => a.id && a.title && a.body));
     assert.ok(hosted.guide && hosted.guide.title);
-    assert.deepEqual(Object.keys(hosted).sort(), ["articles", "artifactCategories", "guide", "securityStatuses", "version"]);
-    assert.equal(hosted.artifactCategories.mockup.default, "png");
+    assert.deepEqual(Object.keys(hosted).sort(), ["articles", "guide", "securityStatuses", "version"]);
     assert.deepEqual(hosted.securityStatuses, ["none", "high", "consider", "safe"]);
   } finally {
     fs.rmSync(out, { recursive: true, force: true });

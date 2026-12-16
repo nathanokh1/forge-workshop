@@ -14,27 +14,17 @@
 import fs from "fs";
 import path from "path";
 import { execFileSync } from "child_process";
+import { CATEGORIES, FORMATS, checkManifest, safeRel, validateEntry } from "./artifacts-schema.mjs";
+
+export { CATEGORIES, FORMATS, checkManifest, safeRel, validateEntry };
 
 export const ARTIFACTS_DIR = path.join(".forge", "artifacts");
 export const MANIFEST = "manifest.json";
 
-/** Default format and other exports per category, matching what Claude exports. */
-export const CATEGORIES = {
-  mockup: { label: "Mockups", default: "png", exports: ["png", "pdf"] },
-  doc: { label: "Docs", default: "md", exports: ["md", "pdf", "docx"] },
-  whiteboard: { label: "Whiteboards", default: "png", exports: ["png"] },
-  slides: { label: "Slides", default: "pdf", exports: ["pdf", "pptx"] },
-  report: { label: "Reports", default: "md", exports: ["md", "pdf"] },
-  page: { label: "Pages", default: "html", exports: ["html"] },
-};
-
-export const FORMATS = ["png", "jpg", "webp", "svg", "pdf", "md", "docx", "pptx", "xlsx", "html", "csv", "txt", "json"];
 const TEXT = ["md", "html", "csv", "txt", "json", "svg"];
 /** Binary files at or over this size go through Git LFS. */
 export const LFS_BYTES = 1024 * 1024;
 
-const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BEGIN = "# >>> forge artifacts (managed from manifest.json, do not edit) >>>";
 const END = "# <<< forge artifacts <<<";
 
@@ -42,48 +32,7 @@ export function artifactsDir(projectRoot) {
   return path.join(projectRoot, ARTIFACTS_DIR);
 }
 
-/** A path inside .forge/artifacts/: relative, forward slashes, no "..", no leading dot folder. */
-export function safeRel(p) {
-  if (typeof p !== "string" || !p || p.length > 300) return false;
-  if (p.includes("\\") || p.includes("\0") || p.startsWith("/") || /^[a-z]:/i.test(p)) return false;
-  const parts = p.split("/");
-  return parts.every((s) => s && s !== "." && s !== ".." && !s.startsWith("."));
-}
-
 const ext = (p) => path.extname(String(p || "")).slice(1).toLowerCase();
-const isStrArray = (a) => Array.isArray(a) && a.every((x) => typeof x === "string");
-
-/**
- * Check one manifest entry. errors: the entry can't be used. warnings: it can, but
- * something is off (shown in the Console so it gets fixed).
- */
-export function validateEntry(e) {
-  const errors = [], warnings = [];
-  if (!e || typeof e !== "object" || Array.isArray(e)) return { errors: ["Entry is not an object."], warnings };
-  if (!ID_RE.test(String(e.id || ""))) errors.push("id must be lowercase letters, digits and dashes.");
-  if (typeof e.title !== "string" || !e.title.trim()) errors.push("title is missing.");
-  const cat = CATEGORIES[e.category];
-  if (!cat) errors.push("category must be one of " + Object.keys(CATEGORIES).join(", ") + ".");
-  if (!FORMATS.includes(e.default)) errors.push("default must be a known format.");
-  if (!isStrArray(e.exports) || !e.exports.every((f) => FORMATS.includes(f))) errors.push("exports must list known formats.");
-  if (!safeRel(e.file)) errors.push("file must be a path inside .forge/artifacts/.");
-  if (e.preview != null && !safeRel(e.preview)) errors.push("preview must be null or a path inside .forge/artifacts/.");
-  if (e.source_file != null && !safeRel(e.source_file)) errors.push("source_file must be a path inside .forge/artifacts/.");
-  if (typeof e.source !== "string" || !e.source) errors.push("source is missing (claude-chat or an agent name).");
-  if (typeof e.project !== "string" || !e.project) errors.push("project is missing.");
-  if (!isStrArray(e.tags)) errors.push("tags must be a list of words.");
-  if (typeof e.description !== "string") errors.push("description must be text.");
-  if (typeof e.private !== "boolean") errors.push("private must be true or false.");
-  if (typeof e.lfs !== "boolean") errors.push("lfs must be true or false.");
-  if (!DATE_RE.test(String(e.added || ""))) errors.push("added must be a date (YYYY-MM-DD).");
-  if (errors.length) return { errors, warnings };
-
-  if (isStrArray(e.exports) && !e.exports.includes(e.default)) warnings.push("default format " + e.default + " is not in its exports.");
-  if (e.default !== cat.default) warnings.push(cat.label + " default to " + cat.default + "; this one is " + e.default + ".");
-  if (e.preview == null) warnings.push("No preview picture yet.");
-  else if (ext(e.preview) !== "png") warnings.push("Preview should be a PNG.");
-  return { errors, warnings };
-}
 
 function fileKind(abs) {
   // Previews are named .png; check the bytes so a WebP or JPEG renamed .png is caught.
@@ -112,19 +61,11 @@ function trackedFiles(projectRoot) {
 export function readArtifacts(projectRoot) {
   const dir = artifactsDir(projectRoot), file = path.join(dir, MANIFEST);
   if (!projectRoot || !fs.existsSync(file)) return { found: false, project: "", items: [], errors: [] };
-  let data;
-  try { data = JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, "")); }
-  catch (e) { return { found: true, project: "", items: [], errors: ["manifest.json is not valid JSON: " + e.message] }; }
-  const errors = [], items = [], seen = new Set();
-  if (data.version !== 1) errors.push("manifest.json version should be 1.");
-  if (!Array.isArray(data.items)) return { found: true, project: String(data.project || ""), items, errors: errors.concat("manifest.json has no items list.") };
-  const tracked = trackedFiles(projectRoot);
-  data.items.forEach((e, n) => {
-    const { errors: bad, warnings } = validateEntry(e);
-    const label = (e && e.id) || "item " + (n + 1);
-    if (bad.length) { errors.push(label + ": " + bad.join(" ")); return; }
-    if (seen.has(e.id)) { errors.push(label + ": id is used twice."); return; }
-    seen.add(e.id);
+  let text = "";
+  try { text = fs.readFileSync(file, "utf8"); } catch (e) { return { found: true, project: "", items: [], errors: ["manifest.json could not be read: " + e.message] }; }
+  const checked = checkManifest(text);
+  const tracked = checked.items.length ? trackedFiles(projectRoot) : null;
+  const items = checked.items.map(({ warnings, ...e }) => {
     const present = fs.existsSync(path.join(dir, e.file));
     if (!present) warnings.push(e.private ? "File is private and not on this computer." : "File is missing.");
     if (e.preview) {
@@ -136,9 +77,9 @@ export function readArtifacts(projectRoot) {
       const leaked = itemFiles(e).filter((f) => tracked.has(f));
       if (leaked.length) warnings.push("Marked private but git already tracks " + leaked.join(", ") + ". Remove it from git (git rm --cached) and rewrite history if it was pushed.");
     }
-    items.push({ ...e, present, warnings });
+    return { ...e, present, warnings };
   });
-  return { found: true, project: String(data.project || ""), items, errors };
+  return { found: true, project: checked.project, items, errors: checked.errors };
 }
 
 function itemFiles(e) {
