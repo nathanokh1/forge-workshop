@@ -24,6 +24,10 @@ The Desk reads live ops files. The Console reads published snapshots. It does no
 - **Flows** — Mermaid diagrams from `docs/console/console.json`. How it works and which part talks to which.
 - **Project tabs** (features, glossary and the like) — from `docs/console/console.json`. Keep that file current when the project changes.
 - **Changes** — edits suggested from the Console, as cards labeled Change.
+- **Security** (every project, right after Changes): the threat library for the open project, rated none, high, consider or safe. Safe only with a passing audit linked. Ratings and findings live in the project's `.forge/security/`, which is gitignored.
+- **Artifacts** (every project, after Security): mockups, docs, whiteboards, slides and reports kept in the project's own repo at `.forge/artifacts/`, listed in `.forge/artifacts/manifest.json`.
+
+Project tabs from `console.json` can't use the ids of these rooms.
 
 ## Hosting
 

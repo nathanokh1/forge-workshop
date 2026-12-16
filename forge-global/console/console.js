@@ -67,7 +67,10 @@ function currentPhase() {
 }
 const short = (n) => (n || "").split(":")[0];
 // Glossary tabs live inside the Library now, so they don't get a room of their own.
-const tabs = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind !== "glossary" && /^[a-z0-9-]+$/i.test(t.id || "") && !["overview", "board", "flows", "library", "changes"].includes(t.id)) : []);
+const tabs = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind !== "glossary" && /^[a-z0-9-]+$/i.test(t.id || "") && !SHELL_VIEWS.includes(t.id)) : []);
+// Rooms every project gets from the Console itself, whatever its console.json says.
+// A project tab can't take one of these ids.
+const SHELL_VIEWS = ["overview", "board", "flows", "library", "changes", "security", "artifacts", "projects"];
 const glossaryIds = () => (Array.isArray(C().tabs) ? C().tabs.filter((t) => t && t.kind === "glossary").map((t) => t.id) : []).concat(["glossary"]);
 const changes = () => live().filter((i) => i.labels.includes("Change"));
 const needsYou = () => live().filter((i) => !isDone(i) && (isReview(i.status) || i.labels.includes("Decision")));
@@ -100,11 +103,13 @@ function tick() {
 }
 
 /* ---------- routing ---------- */
-function views() { return ["overview", "board", "flows", "library"].concat(tabs().map((t) => t.id), ["changes", "projects"]); }
+// Numbering: Console rooms, then the project's own tabs, then Changes, Security,
+// Artifacts and Projects. Security and Artifacts always sit right after Changes.
+function views() { return ["overview", "board", "flows", "library"].concat(tabs().map((t) => t.id), ["changes", "security", "artifacts", "projects"]); }
 function renderNav() {
   const items = [["overview", "Overview"], ["board", isGuide() ? "Checklist" : "Board"], ["flows", (C().flows && C().flows.label) || "Flows"], ["library", "Library"]];
   tabs().forEach((t) => items.push([t.id, t.label || t.id]));
-  items.push(["changes", "Changes"], ["projects", "Projects"]);
+  items.push(["changes", "Changes"], ["security", "Security"], ["artifacts", "Artifacts"], ["projects", "Projects"]);
   const n = changes().filter((i) => !isDone(i)).length;
   $("nav").innerHTML = items.map(([k, l], idx) => '<a href="#' + esc(k) + '" class="' + (S.view === k ? "on" : "") + '"' + (S.view === k ? ' aria-current="page"' : "") + "><i>" + pad(idx + 1) + "</i>" + esc(l) +
     (k === "changes" && n ? '<span class="fc-badge">' + n + "</span>" : "") + "</a>").join("");
@@ -176,6 +181,8 @@ function render() {
   else if (S.view === "board") renderBoard(main, banner);
   else if (S.view === "flows") renderFlows(main);
   else if (S.view === "changes") renderChanges(main, banner);
+  else if (S.view === "security") renderSecurity(main, banner);
+  else if (S.view === "artifacts") renderArtifacts(main, banner);
   else {
     const t = tabs().find((x) => x.id === S.view);
     if (t && t.kind === "catalog") renderCatalog(main, t);
@@ -421,6 +428,21 @@ function renderChanges(main, banner) {
     '<label class="f fc-label" for="fc-noteText">Add a note for the agent</label><textarea id="fc-noteText" placeholder="e.g. Rename Draft to Sketch everywhere."></textarea>' +
     '<div class="fc-row" style="margin-top:10px;justify-content:flex-end"><button class="fc-btn go" data-act="add-note">Send to Linear</button></div></div>' +
     '<div class="fc-panel"><div class="fc-wh"><h3>Done</h3><span class="count">' + pad(done.length) + "</span></div>" + (done.length ? done.map((i) => pillHtml(i, "Done " + ago(i.updatedAt))).join("") : '<div class="fc-empty">Nothing done yet.</div>') + "</div>";
+}
+/* ---------- security & artifacts (Console rooms, every project) ---------- */
+function projectName() {
+  const p = S.projects.find((x) => x.id === S.projectId);
+  return C().title || (p && p.name) || "this project";
+}
+function renderSecurity(main, banner) {
+  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
+    '<p class="fc-hint">Threats, attack vectors and audits that apply to ' + esc(projectName()) + ', each rated none, high, consider or safe. A rating turns green only when a passing audit backs it.</p>' +
+    '<div class="fc-empty">Nothing rated yet for this project. Ratings and findings stay on this computer in .forge/security/, never in git.</div></div>';
+}
+function renderArtifacts(main, banner) {
+  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">00</span></div>' +
+    '<p class="fc-hint">Mockups, docs, whiteboards, slides and reports for ' + esc(projectName()) + ', kept in the project\'s own repo at .forge/artifacts/ so any agent can read them.</p>' +
+    '<div class="fc-empty">No artifacts saved yet for this project.</div></div>';
 }
 async function sendChange(target, summary) {
   if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }

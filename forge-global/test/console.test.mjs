@@ -164,3 +164,15 @@ test("generic console has no Nathan brand strings", () => {
   assert.match(ignore, /console\/snapshot\.json/);
   assert.match(ignore, /console\/linear-cache\.json/);
 });
+
+test("Security and Artifacts are Console rooms, right after Changes, for every project", () => {
+  const js = fs.readFileSync(path.join(CONSOLE, "console.js"), "utf8");
+  // Fixed order at the end of the nav, whatever tabs a project adds.
+  assert.match(js, /\["changes", "security", "artifacts", "projects"\]/);
+  assert.match(js, /\["changes", "Changes"\], \["security", "Security"\], \["artifacts", "Artifacts"\], \["projects", "Projects"\]/);
+  // A project's console.json can't take over these rooms.
+  const shell = js.match(/const SHELL_VIEWS = (\[[^\]]+\])/);
+  assert.ok(shell, "SHELL_VIEWS is defined");
+  const ids = JSON.parse(shell[1]);
+  for (const id of ["security", "artifacts", "changes", "projects"]) assert.ok(ids.includes(id), id + " is reserved");
+});
