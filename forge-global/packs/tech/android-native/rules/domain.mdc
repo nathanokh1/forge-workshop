@@ -1,0 +1,51 @@
+---
+description: Android domain rules for the tech/android-native pack. Applies when this pack is installed.
+globs:
+alwaysApply: true
+---
+
+# Android Domain Rules
+
+## Team composition
+| Role | Responsibility |
+|------|---------------|
+| Android Engineer | Builds and ships the Android app; owns Kotlin, Gradle, the bridge and Play builds |
+| Architect | Shared vs Android-only split, bridge contract |
+| Code Reviewer | R8 rules, permissions, target API, store compliance |
+
+## Domain standards
+
+### Shared code
+- If the project shares a core with iOS (for example Swift through the Swift SDK for Android), Kotlin never re-implements its logic.
+- Shared behavior is verified with the same golden fixtures on both platforms. A mismatch is a bug in the build or bridge, not a reason to fork.
+- The bridge crosses once per frame each way: one input packet in, one state snapshot out.
+
+### Android conventions
+- The system Back gesture never quits a game in progress: it pauses and shows the menu.
+- Edge-to-edge drawing with window insets; nothing important under cutouts or the gesture bar.
+- Support many aspect ratios. Pixel-art games use integer scaling with letterboxing.
+- Notification permission (Android 13+) is asked in context, never at launch.
+
+### Builds
+- Gradle Kotlin DSL. Debug and release build types; release has R8 on.
+- Keep rules for every JNI and reflection entry point, with a comment saying why.
+- Every milestone ends with a signed release AAB tested on a physical device.
+- Signing secrets never enter the repo.
+
+### Google Play
+- Target API level meets Google Play's current requirement before every upload.
+- Tracks: Internal testing = dev, Closed testing = pre-production, Production = live with staged rollout.
+- Data safety form and content rating are updated whenever data collection or content changes.
+
+## Safety floor
+- **Never upload to Google Play** without Code Reviewer and Approver sign-off.
+- **Never commit keystores or service-account keys.**
+- **Never request permissions** a core feature doesn't need.
+- **Never ship a build that only passed in debug.**
+
+## Escalation triggers
+Stop and check with the Approver when:
+- A build is ready for any Play track
+- A new permission, SDK or paid service is needed
+- The bridge contract or shared core has to change
+- Google Play rejects or flags a build

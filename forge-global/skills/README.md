@@ -26,6 +26,8 @@ Source order (agents follow this): **Layer 0 RAG → this registry → `~/agent-
 | documentation-update | `documentation-update/` | Post-merge doc sync across memory and app-graph |
 | excalidraw-export | `excalidraw-export/` | Export Mermaid diagrams to Excalidraw format |
 | verify-change | `verify-change/` | Smallest check that can catch a change (rule 44 tiers) |
+| android-build | `android-build/` | Build, install, test and sign Android apps with Gradle and adb |
+| play-release | `play-release/` | Google Play Console setup, tracks and release checklist |
 
 ---
 

@@ -11,6 +11,7 @@
     "tech/ai-app":               { "name": "AI App",               "domain": "tech",       "description": "LLM apps, RAG pipelines, evals, vector databases" },
     "tech/portfolio-site":       { "name": "Portfolio Site",        "domain": "tech",       "description": "Static-first personal/portfolio site with Cloudinary" },
     "tech/mobile-app":           { "name": "Mobile App",           "domain": "tech",       "description": "React Native + Expo or Flutter mobile development" },
+    "tech/android-native":       { "name": "Android Native",       "domain": "tech",       "description": "Kotlin, Compose, Gradle and Google Play; Android shells around a shared Swift core" },
     "tech/data-engineer":        { "name": "Data Engineer",        "domain": "tech",       "description": "ETL pipelines, warehouses, dbt, Airflow, BigQuery" },
     "tech/devops":               { "name": "DevOps",               "domain": "tech",       "description": "CI/CD, Docker, Kubernetes, Terraform, cloud infra" },
     "tech/open":                 { "name": "Open",                 "domain": "tech",       "description": "Blank-slate general development, user-defined stack" },
