@@ -33,6 +33,8 @@ Project tabs from `console.json` can't use the ids of these rooms.
 
 Runs on this computer by default (`forge-console`), with no login needed on localhost. It refuses to listen on any other address without `FORGE_CONSOLE_TOKEN`. Publishing it to the Approver's own static host is optional; see `docs/console-hosting.md`. Never suggest a paid always-on server for it.
 
+A website copy of the Console takes its browser files from a Forge release: `node forge-global/console/export-hosted.mjs <dir>` writes `console.js`, `library.js`, `console.css`, `artifacts-schema.mjs` (the manifest checks, no file access) and `hosted.json` (version, Guide articles, Guide content, security statuses). The website serves its own `/api/console/*` routes, and its `/api/console/projects` answers `{ hosted: true, projects }`. The Console then shows the website's address under Running on and treats Security as read-only: ratings, findings and the threat library stay on the computer that runs Forge. `console.css` holds no page-level rules (those live in `index.html`), so a website can import it as-is.
+
 The Console is private. It shows project state. Any token that reads Linear stays in environment variables or the host's secrets, never in git.
 
 ## Startup

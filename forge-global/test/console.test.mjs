@@ -146,6 +146,7 @@ test("generic console has no Nathan brand strings", () => {
     "server.mjs",
     "lib/bind.mjs",
     "lib/snapshot.mjs",
+    "export-hosted.mjs",
   ];
   for (const rel of files) {
     const text = fs.readFileSync(path.join(CONSOLE, rel), "utf8");
@@ -175,4 +176,32 @@ test("Security and Artifacts are Console rooms, right after Changes, for every p
   assert.ok(shell, "SHELL_VIEWS is defined");
   const ids = JSON.parse(shell[1]);
   for (const id of ["security", "artifacts", "changes", "projects"]) assert.ok(ids.includes(id), id + " is reserved");
+});
+
+test("hosted export ships the browser files and the Guide, nothing local", async () => {
+  const { exportHosted, HOSTED_FILES } = await import("../console/export-hosted.mjs");
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "forge-hosted-"));
+  try {
+    const r = exportHosted(out);
+    assert.deepEqual(fs.readdirSync(out).sort(), HOSTED_FILES.concat("artifacts-schema.mjs", "hosted.json").sort());
+    assert.equal(fs.readFileSync(path.join(out, "artifacts-schema.mjs"), "utf8"), fs.readFileSync(path.join(CONSOLE, "lib", "artifacts-schema.mjs"), "utf8"));
+    assert.doesNotMatch(fs.readFileSync(path.join(out, "artifacts-schema.mjs"), "utf8"), /^import /m);
+    for (const f of HOSTED_FILES) assert.equal(fs.readFileSync(path.join(out, f), "utf8"), fs.readFileSync(path.join(CONSOLE, f), "utf8"));
+    const hosted = JSON.parse(fs.readFileSync(path.join(out, "hosted.json"), "utf8"));
+    assert.equal(hosted.version, fs.readFileSync(path.join(CONSOLE, "..", "..", "VERSION"), "utf8").trim());
+    assert.equal(r.version, hosted.version);
+    assert.ok(hosted.articles.length > 0 && hosted.articles.every((a) => a.id && a.title && a.body));
+    assert.ok(hosted.guide && hosted.guide.title);
+    assert.deepEqual(Object.keys(hosted).sort(), ["articles", "guide", "securityStatuses", "version"]);
+    assert.deepEqual(hosted.securityStatuses, ["none", "high", "consider", "safe"]);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+  // The shared stylesheet carries no page-level rules, so a website can import it as-is.
+  const css = fs.readFileSync(path.join(CONSOLE, "console.css"), "utf8");
+  assert.doesNotMatch(css, /^\s*(html|body)\b/m);
+  assert.doesNotMatch(css, /\.fc-deck \{ top: 0/);
+  assert.match(css, /--ui: var\(--font-ui, 'DM Sans'\)/);
+  // The client reads the hosted flag from the projects answer.
+  assert.match(fs.readFileSync(path.join(CONSOLE, "console.js"), "utf8"), /S\.hosted = hosted === true/);
 });
