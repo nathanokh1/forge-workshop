@@ -566,7 +566,7 @@ function renderArtifacts(main, banner) {
   };
   const body = !A ? '<div class="fc-empty">Loading artifacts…</div>'
     : items.length ? items.map(row).join("")
-    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project.") +
+    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project. Ask your agent in Claude Code or Cursor to save a mockup, doc or plan to this project's artifacts; Forge's artifacts rule tells it where and how.") +
       (A.folder ? "<br><small>Looked in " + esc(A.folder) + (A.found ? "" : ", which has no manifest.json") + ".</small>" : "") + "</div>";
   main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">' + pad(items.length) + "</span></div>" + hint + errs + body + "</div>";
 }
