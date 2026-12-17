@@ -765,9 +765,22 @@ function artReaders() {
   const r = (S.art && S.art.readers) || [];
   return '<div class="fc-chips">' + (r.length ? r : ["Any agent that reads .forge/artifacts/"]).map((n) => '<span class="fc-tag ty">' + esc(n) + "</span>").join("") + "</div>";
 }
+/* Whether the library is on GitHub, which is all a website copy can read. */
+function artGitBar() {
+  const A = S.art || {};
+  if (S.hosted || !A.canEdit) {
+    if (!A.found) return "";
+    return '<p class="fc-hint">This copy shows what is on GitHub. Newer files on your computer show here once the Console there sends them.</p>';
+  }
+  const g = A.github;
+  if (!g || g.state === "none") return "";
+  const cls = g.state === "sent" ? "ok" : g.state === "blocked" ? "bad" : "warn";
+  const btn = g.state === "unsent" ? '<button class="fc-btn go small" data-act="art-send"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Sending…" : "Send to GitHub") + "</button>" : "";
+  return '<div class="fc-art-git ' + cls + '"><span class="fc-led ' + cls + '"></span><span>' + esc(g.text) + "</span>" + btn + "</div>";
+}
 function artDrop() {
   const A = S.art || {};
-  if (S.hosted || !A.canEdit) return '<div class="fc-art-drop off"><div><b>Add files from the Console on your computer.</b><span>This copy shows the library read-only.</span></div></div>';
+  if (S.hosted || !A.canEdit) return '<div class="fc-art-drop off"><div><b>Add files from the Console on your computer.</b><span>' + (A.found ? "This copy shows the library read-only." : "This copy reads the project's GitHub repo, and nothing from its .forge/artifacts/ is there yet. On your computer, open this project's Artifacts tab and press Send to GitHub.") + "</span></div></div>";
   const cats = Object.entries(A.categories || {});
   return '<div class="fc-art-drop" id="fc-artdrop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' +
     '<div><b>' + (S.artBusy ? esc(S.artBusy) : "Drop files here") + "</b><span>PNG, PDF, Markdown, HTML, PPTX, XLSX and more. Saves to " + esc(projectName()) + "'s .forge/artifacts/.</span></div>" +
@@ -819,7 +832,7 @@ function renderArtifacts(main, banner) {
   if (!A) { main.innerHTML = banner + '<div class="fc-empty">Loading artifacts…</div>'; return; }
   if (!items.length) {
     main.innerHTML = banner + errs + '<div class="fc-panel fc-art-empty"><h3>No artifacts yet for ' + esc(projectName()) + "</h3><p>Mockups, docs, whiteboards, slides and reports live here, in the project's own repo, so every agent can read them. Drop a file below, or ask your agent in Claude Code or Cursor to save one here.</p>" +
-      artDrop() + (A.folder ? '<p class="fc-hint">Looked in ' + esc(A.folder) + (A.found ? "" : ", which has no manifest.json yet") + ".</p>" : "") + "</div>";
+      artGitBar() + artDrop() + (A.folder ? '<p class="fc-hint">Looked in ' + esc(A.folder) + (A.found ? "" : ", which has no manifest.json yet") + ".</p>" : "") + "</div>";
     return;
   }
   const cat = S.artCat || "all";
@@ -830,7 +843,7 @@ function renderArtifacts(main, banner) {
     return '<button class="fc-chip' + (cat === k ? " on" : "") + '" data-act="art-cat" data-k="' + k + '">' + esc(l) + (k === "all" ? " " + pad(n) : n ? " " + n : "") + "</button>";
   }).join("");
   const sel = items.find((e) => e.id === S.artSel) || null;
-  main.innerHTML = banner + errs + '<div class="fc-art-layout"><div class="fc-art-mainc">' + where + artDrop() + '<div class="fc-chips mb">' + chips + "</div>" +
+  main.innerHTML = banner + errs + '<div class="fc-art-layout"><div class="fc-art-mainc">' + where + artGitBar() + artDrop() + '<div class="fc-chips mb">' + chips + "</div>" +
     (shown.length ? '<div class="fc-art-grid">' + shown.map(artBox).join("") + "</div>" : '<div class="fc-empty">Nothing in this group yet.</div>') +
     "</div>" + artSide(sel) + "</div>";
 }
@@ -841,6 +854,17 @@ function fileB64(file) {
     r.onerror = () => reject(new Error("Could not read " + file.name));
     r.readAsDataURL(file);
   });
+}
+async function artSend(quiet) {
+  if (S.artSending || !S.projectId) return;
+  S.artSending = true; if (S.view === "artifacts") render();
+  try {
+    const r = await api("/api/console/artifacts/send", { project: S.projectId });
+    if (S.art) S.art.github = r.github;
+    if (!quiet || (r.github && r.github.state !== "sent")) toast(r.github && r.github.state === "sent" ? "Sent to GitHub" : (r.github && r.github.text) || "Sent");
+  } catch (e) { toast(e.message); }
+  S.artSending = false;
+  await loadArtifacts(true);
 }
 async function artUpload(files) {
   if (!files || !files.length) return;
@@ -854,8 +878,11 @@ async function artUpload(files) {
     catch (e) { toast(f.name + ": " + e.message); }
   }
   S.artBusy = "";
-  if (saved) toast("Saved " + saved + " file" + (saved > 1 ? "s" : "") + " to " + projectName());
+  // A library that was already on GitHub stays there: new drops go up by themselves.
+  const wasSent = S.art && S.art.github && S.art.github.state === "sent";
+  if (saved) toast("Saved " + saved + " file" + (saved > 1 ? "s" : "") + " to " + projectName() + (wasSent ? ". Sending to GitHub…" : ""));
   await loadArtifacts(true);
+  if (saved && wasSent) artSend(true);
 }
 async function sendChange(target, summary) {
   if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }
@@ -1037,6 +1064,7 @@ document.addEventListener("click", async (e) => {
     S.artSel = t.dataset.id; render();
     const it = S.art && S.art.items.find((x) => x.id === t.dataset.id); if (it) artSheet(it);
   }
+  else if (a === "art-send") artSend();
   else if (a === "art-choose") { const f = $("artfile"); if (f) f.click(); }
   else if (a === "art-print") { closeSheet(); location.hash = "#artifacts/" + encodeURIComponent(t.dataset.id); setTimeout(() => {
     document.documentElement.classList.add("fc-art-print");

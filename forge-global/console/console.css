@@ -688,3 +688,10 @@ a.fc-btn { text-decoration: none; display: inline-block; color: var(--text); }
 @keyframes fc-pop { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes fc-rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes fc-breathe { 50% { opacity: 0.45; } }
+
+/* Artifacts: is the library on GitHub (what a website copy reads)? */
+.fc-art-git { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--line2); border-radius: var(--r); font-size: 13.5px; }
+.fc-art-git > span:nth-child(2) { flex: 1; }
+.fc-art-git.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 8%, transparent); }
+.fc-art-git.warn { border-color: color-mix(in srgb, var(--consider) 55%, transparent); background: color-mix(in srgb, var(--consider) 10%, transparent); }
+.fc-art-git.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); }

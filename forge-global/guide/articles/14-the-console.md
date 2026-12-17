@@ -22,6 +22,7 @@ The Console runs on your computer at `http://127.0.0.1:8771`. Your Forge version
 - **Library:** two views. **Articles** to read, and the **Glossary**: every term A to Z, the Guide's AI words plus each project's own. Search covers both, across all your projects.
 - **Features:** shows up when a project has it. What the app does and whether each part works yet.
 - **Changes:** changes you've asked for that are waiting for the agent.
+- **Artifacts:** mockups, docs, whiteboards and reports saved in the project's `.forge/artifacts/` folder. A website copy of the Console reads the project's GitHub repo, so it only shows what has been sent there. The bar above the drop zone says whether the library is on GitHub; press **Send to GitHub** when it isn't. That commits and pushes the `.forge/artifacts/` folder and nothing else. Once a library is on GitHub, files you drop in go up by themselves.
 
 ## Along the top
 
