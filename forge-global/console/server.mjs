@@ -28,6 +28,7 @@ import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
 import os from "os";
+import { artifactsGitState, sendArtifacts } from "./lib/artifacts-git.mjs";
 import { ARTIFACT_TYPES, CATEGORIES, FORMATS, addArtifact, artifactFile, artifactReaders, guessCategory, readArtifacts, setPrivate } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
@@ -634,7 +635,9 @@ export function createConsoleServer() {
         if (!entry) { send(res, 400, { error: "Pick a project." }); return; }
         // The folder it read, so an empty tab says where it looked. Only on this computer.
         const where = LOOPBACK && entry.path ? { folder: path.join(entry.path, ".forge", "artifacts") } : {};
-        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES, readers: artifactReaders(entry.path), canEdit: LOOPBACK && !!entry.path, ...where });
+        // Whether the library is on GitHub, which is what a website copy of the Console reads.
+        const github = LOOPBACK && entry.path ? await artifactsGitState(entry.path) : null;
+        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES, readers: artifactReaders(entry.path), canEdit: LOOPBACK && !!entry.path, github, ...where });
       } catch (err) {
         send(res, 502, { error: err.message || "Artifacts did not load." });
       }
@@ -684,6 +687,22 @@ export function createConsoleServer() {
         send(res, err.message === "too large" ? 413 : 400, { error: err.message === "too large" ? "That file is over 30 MB." : err.message || "Not saved." });
       } finally {
         if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+      }
+      return;
+    }
+
+    // Send the library to GitHub: commits .forge/artifacts/ only, then pushes.
+    if (req.method === "POST" && url.pathname === "/api/console/artifacts/send") {
+      const refused = localAction(req);
+      if (refused) { send(res, 403, { error: refused }); return; }
+      try {
+        const body = await readBody(req);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        send(res, 200, { ok: true, github: await sendArtifacts(entry.path) });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not sent." });
       }
       return;
     }

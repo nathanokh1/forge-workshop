@@ -2,6 +2,21 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.20 (2026-12-17)
+
+### In plain words
+
+- Fixed: a website copy of the Console showed fewer artifacts than the Console on your computer. The website reads each project's GitHub repo, and artifacts saved on your computer were never sent there.
+- Artifacts: a bar above the drop zone now says whether the library is on GitHub. Press Send to GitHub to send it. Only the `.forge/artifacts/` folder is committed and pushed; your other work and your security ratings never go with it.
+- Once a library is on GitHub, files you drop in are sent by themselves.
+- If the project's .gitignore hid all of `.forge/`, Send narrows that line to `.forge/security/` so the library can go up and ratings still stay private.
+- The website copy now says why a library is empty instead of just "No artifacts yet".
+
+### Details
+
+- New `console/lib/artifacts-git.mjs` (`artifactsGitState`, `sendArtifacts`). `GET /api/console/artifacts` adds `github` on this computer; new `POST /api/console/artifacts/send` (local only).
+- Tests: `artifacts-git.test.mjs`.
+
 ## v0.1.19 (2026-12-17)
 
 ### In plain words
