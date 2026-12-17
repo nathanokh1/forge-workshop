@@ -28,7 +28,8 @@ import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
 import os from "os";
-import { artifactsGitState, sendArtifacts } from "./lib/artifacts-git.mjs";
+import { artifactsGitState, getFromGitHub, sendArtifacts } from "./lib/artifacts-git.mjs";
+import { agentPrompts, agentSetupState, writeAgentSetup } from "./lib/agent-setup.mjs";
 import { ARTIFACT_TYPES, CATEGORIES, FORMATS, addArtifact, artifactFile, artifactReaders, guessCategory, readArtifacts, setPrivate } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
@@ -735,6 +736,40 @@ export function createConsoleServer() {
         const linear = setProjectLink(entry.path, { url: String(body.url || ""), name: String(body.name || ""), id: String(body.id || ""), off: body.off === true });
         liveCache.delete(entry.id);
         send(res, 200, { ok: true, linear });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not changed." });
+      }
+      return;
+    }
+
+    // Items on GitHub's main that this computer doesn't have yet come down.
+    if (req.method === "POST" && url.pathname === "/api/console/artifacts/get") {
+      const refused = localAction(req);
+      if (refused) { send(res, 403, { error: refused }); return; }
+      try {
+        const body = await readBody(req);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        const r = await getFromGitHub(entry.path);
+        send(res, 200, { ok: true, ...r, github: await artifactsGitState(entry.path) });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not copied." });
+      }
+      return;
+    }
+
+    // Connect your AI: is the project's agent setup teaching the Console, and prompts to paste.
+    if (url.pathname === "/api/console/agent-setup") {
+      if (req.method === "POST") { const refused = localAction(req); if (refused) { send(res, 403, { error: refused }); return; } }
+      else if (!LOOPBACK) { send(res, 403, { error: "Only available when the Console runs on this computer." }); return; }
+      try {
+        const body = req.method === "POST" ? await readBody(req) : { project: url.searchParams.get("project") };
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        const written = req.method === "POST" ? writeAgentSetup(entry.path) : null;
+        send(res, 200, { ok: true, written, state: agentSetupState(entry.path), prompts: agentPrompts(entry.name) });
       } catch (err) {
         send(res, 400, { error: err.message || "Not changed." });
       }

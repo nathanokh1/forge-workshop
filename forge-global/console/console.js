@@ -384,7 +384,9 @@ function renderFlows(main) {
     S.flowsFor = "";
     main.innerHTML = '<div class="fc-panel"><div class="fc-wh"><h3>No flows yet</h3></div><p class="fc-hint">' +
       esc(B().contentNote || "This project's docs/console/console.json has no flows.") +
-      "</p><p class=\"fc-hint\">Add a <code>flows</code> section to <code>docs/console/console.json</code> in this project's repo and it shows up here within two minutes.</p></div>";
+      "</p><p class=\"fc-hint\">" + (S.hosted ? "Flows come from <code>docs/console/console.json</code> in this project's GitHub repo. In the Console on your computer, press Connect your AI to have your agent draw them."
+        : "Your agent can draw them from the code and keep them up to date. Press Connect your AI for the prompt, and to teach this project's agents to do it by themselves.") + "</p>" +
+      (S.hosted ? "" : '<div class="fc-row"><button class="fc-btn go" data-act="ai-open">Connect your AI</button></div>') + "</div>";
     return;
   }
   const items = f.items;
@@ -487,7 +489,9 @@ function renderChanges(main, banner) {
 /* ---------- security & artifacts (Console rooms, every project) ---------- */
 function projectName() {
   const p = S.projects.find((x) => x.id === S.projectId);
-  return C().title || (p && p.name) || "this project";
+  // "Project" is the starter file's placeholder title, not a name.
+  const t = C().title && C().title !== "Project" ? C().title : "";
+  return t || (p && p.name) || "this project";
 }
 const SEC_LABEL = { none: "No threat", high: "High threat", consider: "Consideration", safe: "Safe" };
 const SEC_SUBS = [["library", "Threat library"], ["audits", "Audits"], ["runs", "Runs"], ["findings", "Findings"]];
@@ -645,7 +649,7 @@ async function loadHostedRatings() {
 }
 // The Site sharing window. It says plainly whether sending works.
 /* ---------- Project settings: each connection for this project, with a light and a fix ---------- */
-const PROJ_ROWS = [["folder", "Folder on this computer"], ["github", "GitHub"], ["linear", "Linear board"], ["artifacts", "Artifacts on GitHub"], ["security", "Security sharing"]];
+const PROJ_ROWS = [["folder", "Folder on this computer"], ["github", "GitHub"], ["linear", "Linear board"], ["ai", "AI agents"], ["artifacts", "Artifacts"], ["flows", "Flows"], ["security", "Security sharing"]];
 async function projOpen(fresh) {
   if (S.hosted || !S.projectId || isGuide()) { toast(S.hosted ? "Project settings live in the Console on your computer." : "Pick a project first."); return; }
   S.projSheet = S.projectId;
@@ -671,6 +675,9 @@ function projRow(k, label) {
       if (r.url) acts += '<a class="fc-btn small ghost" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open in Linear</a>';
     }
   }
+  if (r.needsAi) acts += '<button class="fc-btn small go" data-act="ai-open">Connect your AI</button>';
+  if (k === "artifacts" && r.canGet) acts += '<button class="fc-btn small go" data-act="art-get">Get from GitHub</button>';
+  if (k === "flows" && r.canSend) acts += '<button class="fc-btn small go" data-act="proj-send">Send to GitHub</button>';
   if (k === "artifacts" && r.canSend) acts += '<button class="fc-btn small go" data-act="proj-send"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Sending…" : "Send to GitHub") + "</button>";
   if (k === "security") acts += '<button class="fc-btn small" data-act="proj-sec">' + (r.state === "off" ? "Set up" : "Open") + "</button>";
   return '<div class="fc-prow"><span class="fc-led ' + esc(r.state === "off" ? "off" : r.state) + '"></span><div class="fc-prow-t"><b>' + esc(label) + "</b><span>" + esc(r.text || "") + "</span>" +
@@ -684,6 +691,30 @@ function projSheet(loading) {
       '<p class="fc-hint">Checked ' + esc(ago(P.checkedAt)) + ". Boards refresh by themselves every minute. Check again asks GitHub and Linear right now. <a href=\"#library\" data-act=\"lib-article\" data-v=\"how-artifacts-and-security-sync\">How syncing works</a></p>";
   openSheet("<h3>" + esc(projectName()) + " settings</h3>" + '<div class="sub">What this project is connected to, and whether each part is in step.</div>' + body +
     '<div class="actions"><span style="flex:1"></span><button class="fc-btn" data-act="close">Close</button><button class="fc-btn go" data-act="proj-check">Check again</button></div>');
+  $("sheet").classList.add("wide");
+}
+/* ---------- Connect your AI: teach this project's agents, and prompts to paste ---------- */
+async function aiOpen() {
+  if (S.hosted || !S.projectId || isGuide()) { toast("Connect your AI from the Console on your computer."); return; }
+  S.projSheet = "";
+  openSheet('<h3>Connect your AI to ' + esc(projectName()) + '</h3><p class="fc-empty fc-loading">Loading…</p>');
+  try { S.ai = await api("/api/console/agent-setup?project=" + encodeURIComponent(S.projectId)); } catch (e) { S.ai = { error: e.message }; }
+  aiSheet();
+}
+function aiSheet() {
+  const A = S.ai || {};
+  if (A.error) { openSheet('<h3>Connect your AI</h3><div class="fc-banner bad">' + esc(A.error) + '</div><div class="actions"><button class="fc-btn" data-act="close">Close</button></div>'); return; }
+  const st = A.state || {};
+  const step1 = '<div class="fc-prow"><span class="fc-led ' + esc(st.state || "warn") + '"></span><div class="fc-prow-t"><b>1. Teach this project\'s agents</b><span>' + esc(st.text || "") +
+    " Adds a short section to " + esc((st.files || ["AGENTS.md"]).join(" and ")) + ", which Claude Code, Cursor and Codex read every time. After that, mockups, docs and flows they make land here by themselves.</span></div>" +
+    '<div class="fc-prow-a"><button class="fc-btn small go" data-act="ai-write">' + (st.state === "ok" ? "Update" : "Teach my agents") + "</button></div></div>";
+  const prompts = (A.prompts || []).map((p, i) => '<div class="fc-prompt"><div class="fc-prompt-h"><b>' + (i + 2) + ". " + esc(p.title) + "</b><span>" + esc(p.where) + "</span></div>" +
+    "<pre>" + esc(p.text) + '</pre><button class="fc-btn small" data-act="copy" data-msg="Copied. Paste it where it says." data-text="' + esc(p.text) + '">Copy</button></div>').join("");
+  openSheet("<h3>Connect your AI to " + esc(projectName()) + "</h3>" +
+    '<div class="sub">So new mockups, docs and flows show up in the Console without you telling anyone.</div>' +
+    '<div class="fc-prows">' + step1 + "</div>" + prompts +
+    '<p class="fc-hint">Work saved on this computer shows here right away and goes to GitHub by itself, so your website copy shows it too. <a href="#library" data-act="lib-article" data-v="how-artifacts-and-security-sync">How syncing works</a></p>' +
+    '<div class="actions"><span style="flex:1"></span><button class="fc-btn" data-act="close">Close</button></div>');
   $("sheet").classList.add("wide");
 }
 async function projLink(body, msg) {
@@ -826,8 +857,15 @@ function artGitBar() {
   const g = A.github;
   if (!g || g.state === "none") return "";
   const cls = g.state === "sent" ? "ok" : g.state === "blocked" ? "bad" : "warn";
-  const btn = g.state === "unsent" ? '<button class="fc-btn go small" data-act="art-send"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Sending…" : "Send to GitHub") + "</button>" : "";
-  return '<div class="fc-art-git ' + cls + '"><span class="fc-led ' + cls + '"></span><span>' + esc(g.text) + "</span>" + btn + "</div>";
+  // Once a library is on GitHub, keep it in step without a press: send new work, get what's only there.
+  const key = S.projectId + "|" + g.state + "|" + (g.unsent || g.remoteOnly || 0);
+  if (S.artAuto !== key && !S.artSending) {
+    if (g.state === "behind") { S.artAuto = key; setTimeout(() => artGet(true), 0); }
+    else if (g.state === "unsent" && g.onGitHub) { S.artAuto = key; setTimeout(() => artSend(true), 0); }
+  }
+  const btn = g.state === "unsent" ? '<button class="fc-btn go small" data-act="art-send"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Sending…" : "Send to GitHub") + "</button>"
+    : g.state === "behind" ? '<button class="fc-btn go small" data-act="art-get"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Getting…" : "Get from GitHub") + "</button>" : "";
+  return '<div class="fc-art-git ' + cls + '"><span class="fc-led ' + cls + '"></span><span>' + esc(S.artSending && g.state === "unsent" ? "Sending to GitHub…" : g.text) + "</span>" + btn + '<button class="fc-btn small ghost" data-act="ai-open">Connect your AI</button></div>';
 }
 function artDrop() {
   const A = S.art || {};
@@ -882,7 +920,8 @@ function renderArtifacts(main, banner) {
   const where = '<p class="fc-hint">Saved to ' + esc(projectName()) + "/.forge/artifacts/ · readable by " + esc(((A && A.readers) || []).join(", ") || "any agent in the project") + "</p>";
   if (!A) { main.innerHTML = banner + '<div class="fc-empty">Loading artifacts…</div>'; return; }
   if (!items.length) {
-    main.innerHTML = banner + errs + '<div class="fc-panel fc-art-empty"><h3>No artifacts yet for ' + esc(projectName()) + "</h3><p>Mockups, docs, whiteboards, slides and reports live here, in the project's own repo, so every agent can read them. Drop a file below, or ask your agent in Claude Code or Cursor to save one here.</p>" +
+    main.innerHTML = banner + errs + '<div class="fc-panel fc-art-empty"><h3>No artifacts yet for ' + esc(projectName()) + "</h3><p>Mockups, docs, whiteboards, slides and reports live here, in the project's own repo, so every agent can read them. Drop a file below, or connect your AI so new work lands here by itself.</p>" +
+      (S.hosted || !A.canEdit ? "" : '<div class="fc-row mb"><button class="fc-btn go" data-act="ai-open">Connect your AI</button></div>') +
       artGitBar() + artDrop() + (A.folder ? '<p class="fc-hint">Looked in ' + esc(A.folder) + (A.found ? "" : ", which has no manifest.json yet") + ".</p>" : "") + "</div>";
     return;
   }
@@ -905,6 +944,16 @@ function fileB64(file) {
     r.onerror = () => reject(new Error("Could not read " + file.name));
     r.readAsDataURL(file);
   });
+}
+async function artGet(quiet) {
+  if (S.artSending || !S.projectId) return;
+  S.artSending = true; if (S.view === "artifacts") render();
+  try {
+    const r = await api("/api/console/artifacts/get", { project: S.projectId });
+    if (r.got || !quiet) toast(r.got ? "Got " + r.got + " item" + (r.got === 1 ? "" : "s") + " from GitHub" : "Nothing new on GitHub");
+  } catch (e) { toast(e.message); }
+  S.artSending = false;
+  await loadArtifacts(true);
 }
 async function artSend(quiet) {
   if (S.artSending || !S.projectId) return;
@@ -1134,6 +1183,9 @@ document.addEventListener("click", async (e) => {
   else if (a === "sec-more") { S.secMore = true; render(); }
   else if (a === "hr-open") { if (S.hr) hrSheet(); }
   else if (a === "proj-open") projOpen(false);
+  else if (a === "ai-open") aiOpen();
+  else if (a === "ai-write") { try { const r = await api("/api/console/agent-setup", { project: S.projectId }); S.ai = r; toast("Added to " + (r.written || []).join(" and ") + ". Sending it to GitHub so cloud agents see it too…"); aiSheet(); artSend(true); } catch (err) { toast(err.message); } }
+  else if (a === "art-get") { await artGet(); if (S.projSheet) projOpen(false); }
   else if (a === "proj-check") projOpen(true);
   else if (a === "proj-link") { const sel = $("projlinear"); const o = sel && sel.selectedOptions[0]; if (!o || !o.value) { toast("Pick a Linear project first."); return; } projLink({ url: o.value, id: o.dataset.id, name: o.textContent }, "Linked to " + o.textContent + ". Loading its cards…"); }
   else if (a === "proj-unlink") projLink({ off: true }, "Linear turned off for this project.");

@@ -8,7 +8,8 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { artifactsGitState } from "./artifacts-git.mjs";
+import { FLOWS, artifactsGitState } from "./artifacts-git.mjs";
+import { agentSetupState } from "./agent-setup.mjs";
 import { isLinked, linearKey, listLinearProjects, nameMatches } from "./linear.mjs";
 
 function git(root, args, timeout = 15000) {
@@ -69,22 +70,39 @@ async function linearRow(entry) {
   return { state: "warn", text: listError || (near.length > 1 ? "More than one Linear project has this name. Pick one." : "No Linear project has this name. Pick one, or make one in Linear and press Check again."), choices };
 }
 
+async function flowsRow(root) {
+  const file = path.join(root || "", ...FLOWS.split("/"));
+  let items = [];
+  try { items = (JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")).flows || {}).items || []; } catch {}
+  const real = items.filter((f) => f && f.id !== "start");
+  if (!real.length) return { state: "warn", text: "No flows yet. Ask your agent to draw them.", needsAi: true };
+  const local = (await git(root, ["hash-object", FLOWS])).out;
+  const main = (await git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).out || "origin/main";
+  const remote = (await git(root, ["rev-parse", "--verify", "--quiet", "refs/remotes/" + main + ":" + FLOWS])).out;
+  const n = real.length + " flow" + (real.length === 1 ? "" : "s");
+  if (!local || local === remote) return { state: "ok", text: n + ". The website copy shows the same ones." };
+  return { state: "warn", text: n + ". The newest ones aren't on GitHub yet, so the website copy shows older ones.", canSend: true };
+}
+
 /** Everything the Project settings window shows. Never throws. */
 export async function projectStatus(entry, { fresh = false, sharing = null } = {}) {
-  const [{ folder, github }, linear, artifacts] = await Promise.all([
+  const [{ folder, github }, linear, artifacts, flows] = await Promise.all([
     folderAndGithub(entry.path, fresh),
     linearRow(entry),
     artifactsGitState(entry.path).catch((e) => ({ state: "blocked", text: e.message })),
+    flowsRow(entry.path).catch(() => ({ state: "off", text: "" })),
   ]);
   const art = artifacts.state === "sent" ? { state: "ok", text: artifacts.text }
-    : artifacts.state === "none" ? { state: "off", text: "No artifacts yet." }
+    : artifacts.state === "none" ? { state: "warn", text: "No artifacts yet. Connect your AI so new work lands here by itself.", needsAi: true }
+    : artifacts.state === "behind" ? { state: "warn", text: artifacts.text, canGet: true }
     : { state: artifacts.state === "blocked" ? "bad" : "warn", text: artifacts.text, canSend: artifacts.state === "unsent" };
+  const ai = agentSetupState(entry.path);
   const sec = !sharing ? { state: "off", text: "" }
     : !sharing.enabled ? { state: "off", text: "Site sharing is off. Ratings stay on this computer." }
     : sharing.error ? { state: "bad", text: "Site sharing failed: " + sharing.error }
     : sharing.sentAt ? { state: "ok", text: "Shared with " + sharing.url + "." }
     : { state: "warn", text: "Site sharing is on, but nothing has been sent yet." };
-  return { checkedAt: new Date().toISOString(), folder, github, linear, artifacts: art, security: sec };
+  return { checkedAt: new Date().toISOString(), folder, github, linear, ai: { ...ai, needsAi: ai.state !== "ok" }, artifacts: art, flows, security: sec };
 }
 
 /** Set, clear or turn off a project's Linear link in memory/ops/project.json. */
