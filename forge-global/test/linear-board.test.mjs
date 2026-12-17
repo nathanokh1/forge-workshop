@@ -262,3 +262,17 @@ test("the Board screen has the honest banners", () => {
   assert.ok(js.includes("Updated from Linear at "));
   assert.ok(js.includes('data-act="refresh">Retry'));
 });
+
+test("switching projects never sticks on Loading, and Security keeps sharing in a window at the top", () => {
+  const js = fs.readFileSync(path.join(GLOBAL, "console", "console.js"), "utf8");
+  // The status line copes with no board yet (it used to crash right after a switch).
+  assert.match(js, /if \(!S\.board\) msg = /);
+  // A switch during a load starts the new project's load instead of being ignored.
+  assert.match(js, /S\.loading && S\.loadingFor === S\.projectId/);
+  assert.ok(!/if \(!S\.projectId \|\| S\.loading\) return;/.test(js));
+  // Security: groups, list and card views, and Site sharing as a window, not a bottom panel.
+  for (const s of ["SEC_CATS", "data-act=\"sec-view\"", "data-act=\"hr-open\"", "function hrSheet("]) assert.ok(js.includes(s), s);
+  assert.ok(!js.includes("hostedRatingsPanel"));
+  const css = fs.readFileSync(path.join(GLOBAL, "console", "console.css"), "utf8");
+  assert.match(css, /prefers-reduced-motion: no-preference[\s\S]*translateY\(-2px\)/);
+});
