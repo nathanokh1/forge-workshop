@@ -199,3 +199,49 @@ export function setPrivate(projectRoot, id, value) {
   writeManifest(projectRoot, data);
   return e;
 }
+
+/** Content types for files served from the library. */
+export const ARTIFACT_TYPES = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml",
+  pdf: "application/pdf", md: "text/plain; charset=utf-8", txt: "text/plain; charset=utf-8",
+  csv: "text/plain; charset=utf-8", json: "text/plain; charset=utf-8", html: "text/html; charset=utf-8",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+/**
+ * The absolute path of a file the manifest lists (an item's file, preview or
+ * source_file), or null. Only listed files are served, never anything else in the folder.
+ */
+export function artifactFile(projectRoot, rel) {
+  if (!projectRoot || !safeRel(rel)) return null;
+  const { items } = readArtifacts(projectRoot);
+  const item = items.find((e) => itemFiles(e).includes(rel));
+  if (!item) return null;
+  const dir = artifactsDir(projectRoot), abs = path.resolve(dir, rel);
+  if (!abs.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(abs)) return null;
+  return { abs, item, ext: ext(rel) };
+}
+
+/** Which agents read this project's library: the ones set up in the project. */
+export function artifactReaders(projectRoot) {
+  if (!projectRoot) return [];
+  const has = (p) => fs.existsSync(path.join(projectRoot, p));
+  const out = [];
+  if (has("CLAUDE.md") || has(".claude")) out.push("Claude Code");
+  if (has(".cursor") || has(".cursorrules")) out.push("Cursor");
+  if (has("AGENTS.md")) out.push("Codex and AGENTS.md agents");
+  if (has(path.join(".github", "copilot-instructions.md"))) out.push("Copilot");
+  return out;
+}
+
+/** The category a dropped file goes in, from its extension. */
+export function guessCategory(name) {
+  const x = ext(name);
+  if (["png", "jpg", "jpeg", "webp", "svg"].includes(x)) return "mockup";
+  if (["pptx"].includes(x)) return "slides";
+  if (["xlsx", "csv"].includes(x)) return "report";
+  if (["html"].includes(x)) return "page";
+  return "doc";
+}

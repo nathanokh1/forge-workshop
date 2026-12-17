@@ -122,6 +122,8 @@ function route() {
     Object.assign(window.ForgeLibrary.state, { view: "glossary", q: "", article: "" });
     history.replaceState(history.state, "", "#library"); h = "library";
   }
+  S.artRecord = "";
+  if (h.startsWith("artifacts/")) { S.artRecord = decodeURIComponent(h.slice(10)); h = "artifacts"; }
   S.view = views().includes(h) ? h : S.projects.length || !S.welcome ? "overview" : "projects";
   render();
 }
@@ -179,7 +181,7 @@ function render() {
     return;
   }
   if (!S.board) { main.innerHTML = S.error ? '<div class="fc-banner bad">' + esc(S.error) + "</div>" : '<p class="fc-empty">Loading project…</p>'; return; }
-  const banner = (S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "") + sourceBanner();
+  const banner = (S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "") + (["security", "artifacts", "projects", "library"].includes(S.view) ? "" : sourceBanner());
   if (S.view === "overview") renderOverview(main, banner);
   else if (S.view === "board") renderBoard(main, banner);
   else if (S.view === "flows") renderFlows(main);
@@ -563,9 +565,9 @@ async function secPost(path, body) {
   } catch (e) { S.secMsg = { id: S.secSel, text: e.message }; }
   render();
 }
-async function loadArtifacts() {
+async function loadArtifacts(force) {
   const id = S.projectId;
-  if (!id || S.artLoading === id) return;
+  if (!id || (S.artLoading === id && !force)) return;
   S.artLoading = id;
   let art;
   try { art = await api("/api/console/artifacts?project=" + encodeURIComponent(id)); }
@@ -575,24 +577,165 @@ async function loadArtifacts() {
   S.art = { ...art, project: id };
   if (S.view === "artifacts") render();
 }
+
+/* Artifacts: a grid of preview boxes, a large view, and a record page per item (#artifacts/<id>). */
+const ART_FILTERS = [["all", "All"], ["mockup", "Mockups"], ["doc", "Docs"], ["whiteboard", "Whiteboards"], ["slides", "Slides"], ["report", "Reports"], ["page", "Pages"]];
+const artExt = (p) => { const m = /\.([^./]+)$/.exec(String(p || "")); return m ? m[1].toLowerCase() : ""; };
+const IMG_EXT = ["png", "jpg", "jpeg", "webp", "svg"], TEXT_EXT = ["md", "txt", "json"];
+function artUrl(rel, download) {
+  return "/api/console/artifacts/file?project=" + encodeURIComponent(S.projectId) + "&path=" + encodeURIComponent(rel) + (download ? "&download=1" : "");
+}
+function artDate(d) {
+  const t = Date.parse(String(d || "") + "T12:00:00");
+  return isNaN(t) ? String(d || "") : new Date(t).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+}
+function artCat(e) { const c = (S.art && S.art.categories && S.art.categories[e.category]) || null; return ((c && c.label) || e.category).replace(/s$/, ""); }
+// Text files are fetched once and kept, for excerpts and the record page.
+function artText(e) {
+  S.artText = S.artText || {};
+  const key = S.projectId + "/" + e.file;
+  if (key in S.artText) return S.artText[key];
+  S.artText[key] = null;
+  fetch(artUrl(e.file), { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).catch(() => "").then((t) => {
+    S.artText[key] = t || "";
+    if (S.view === "artifacts") render();
+  });
+  return null;
+}
+function csvRows(text, n) {
+  return String(text).split(/\r?\n/).filter(Boolean).slice(0, n).map((l) => l.split(",").slice(0, 6));
+}
+// What fills the top of a box (size "thumb"), the large view ("big") or the record page ("full").
+function artView(e, size) {
+  const x = artExt(e.file);
+  if (!e.present && !e.preview) return '<div class="fc-art-ph"><b>' + esc(x.toUpperCase()) + "</b><span>" + (S.hosted ? (e.private ? "Private: only on your computer" : "Open it in the Console on your computer") : e.private ? "Private: not on this computer" : "File is missing") + "</span></div>";
+  const big = size !== "thumb";
+  if (IMG_EXT.includes(x) && e.present) return '<img src="' + esc(artUrl(e.file)) + '" alt="' + esc(e.title) + '" loading="lazy">';
+  if (e.preview && !(big && e.present && ["pdf", "html", "md", "txt", "csv"].includes(x))) return '<img src="' + esc(artUrl(e.preview)) + '" alt="' + esc(e.title) + ' preview" loading="lazy">';
+  if (x === "pdf") return '<iframe title="' + esc(e.title) + '" src="' + esc(artUrl(e.file)) + (big ? "" : "#page=1&toolbar=0&navpanes=0&view=FitH") + '" loading="lazy" tabindex="-1"></iframe>';
+  if (x === "html") return '<iframe title="' + esc(e.title) + '" sandbox src="' + esc(artUrl(e.file)) + '" loading="lazy" tabindex="-1"></iframe>';
+  if (TEXT_EXT.includes(x) || x === "csv") {
+    const t = artText(e);
+    if (t === null) return '<div class="fc-art-ph"><span>Loading…</span></div>';
+    if (x === "csv") return '<table class="fc-art-sheet">' + csvRows(t, big ? 200 : 6).map((r, i) => "<tr>" + r.map((c) => (i ? "<td>" : "<th>") + esc(c) + (i ? "</td>" : "</th>")).join("") + "</tr>").join("") + "</table>";
+    if (x === "md" && big) return '<div class="fc-article fc-art-doc">' + window.ForgeLibrary.md(t.replace(/^# /gm, "## ")) + "</div>";
+    return '<div class="fc-art-text">' + esc(t.slice(0, big ? 20000 : 420)) + "</div>";
+  }
+  return '<div class="fc-art-ph"><b>' + esc(x.toUpperCase()) + "</b><span>No preview picture yet</span></div>";
+}
+// Every format the item lists: a download when that file is saved, Save as PDF where the
+// browser can print it, otherwise a plain note that it hasn't been exported yet.
+function artExports(e) {
+  const files = [e.file, e.source_file].filter(Boolean);
+  return (e.exports || []).map((f) => {
+    const rel = files.find((p) => artExt(p) === f || (f === "jpg" && artExt(p) === "jpeg"));
+    if (rel && e.present) return '<a class="fc-art-x" href="' + esc(artUrl(rel, true)) + '" download>' + esc(f.toUpperCase()) + "<small>Download</small></a>";
+    if (f === "pdf" && e.present && (IMG_EXT.concat(TEXT_EXT, ["html", "csv"])).includes(artExt(e.file))) return '<button class="fc-art-x" data-act="art-print" data-id="' + esc(e.id) + '">PDF<small>Save as PDF</small></button>';
+    return '<span class="fc-art-x off" title="Ask your agent to export it as ' + esc(f.toUpperCase()) + '">' + esc(f.toUpperCase()) + "<small>Not exported yet</small></span>";
+  }).join("");
+}
+function artMenu(e) {
+  return '<details class="fc-art-menu"><summary class="fc-btn small ghost">Export ▾</summary><div class="fc-art-pop">' + artExports(e) + "</div></details>";
+}
+function artManifest(e) {
+  const keys = ["category", "default", "exports", "file", "source_file", "preview", "source", "project", "tags", "description", "private", "lfs", "added"];
+  return '<dl class="fc-art-dl">' + keys.filter((k) => e[k] !== undefined).map((k) => "<dt>" + esc(k) + "</dt><dd>" + esc(Array.isArray(e[k]) ? "[" + e[k].join(", ") + "]" : String(e[k])) + "</dd>").join("") + "</dl>";
+}
+function artReaders() {
+  const r = (S.art && S.art.readers) || [];
+  return '<div class="fc-chips">' + (r.length ? r : ["Any agent that reads .forge/artifacts/"]).map((n) => '<span class="fc-tag ty">' + esc(n) + "</span>").join("") + "</div>";
+}
+function artDrop() {
+  const A = S.art || {};
+  if (S.hosted || !A.canEdit) return '<div class="fc-art-drop off"><div><b>Add files from the Console on your computer.</b><span>This copy shows the library read-only.</span></div></div>';
+  const cats = Object.entries(A.categories || {});
+  return '<div class="fc-art-drop" id="fc-artdrop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' +
+    '<div><b>' + (S.artBusy ? esc(S.artBusy) : "Drop files here") + "</b><span>PNG, PDF, Markdown, HTML, PPTX, XLSX and more. Saves to " + esc(projectName()) + "'s .forge/artifacts/.</span></div>" +
+    '<label class="fc-art-cat">Save as <select id="fc-artcat"><option value="">Auto</option>' + cats.map(([k, c]) => '<option value="' + esc(k) + '">' + esc(c.label.replace(/s$/, "")) + "</option>").join("") + "</select></label>" +
+    '<button class="fc-btn" data-act="art-choose">Choose files</button><input type="file" id="fc-artfile" multiple hidden></div>';
+}
+function artSide(e) {
+  if (!e) return '<aside class="fc-panel fc-art-side"><div class="fc-art-k">Manifest entry</div><p class="fc-hint">Pick a box to see its manifest entry.</p></aside>';
+  const edit = !S.hosted && S.art && S.art.canEdit;
+  return '<aside class="fc-panel fc-art-side"><div class="fc-art-k">Manifest entry</div><h3 class="fc-art-h">' + esc(e.title) + "</h3>" + artManifest(e) +
+    (e.warnings && e.warnings.length ? '<p class="fc-art-warn">' + e.warnings.map(esc).join("<br>") + "</p>" : "") +
+    '<div class="fc-art-k">Read by</div>' + artReaders() +
+    '<div class="fc-art-acts"><a class="fc-btn go" href="#artifacts/' + esc(e.id) + '">Open</a>' +
+    (edit ? '<button class="fc-btn" data-act="art-private" data-id="' + esc(e.id) + '" data-v="' + (e.private ? "0" : "1") + '">' + (e.private ? "Make public" : "Mark private") + "</button>" : "") + "</div></aside>";
+}
+function artBox(e) {
+  const also = (e.exports || []).filter((f) => f !== e.default);
+  return '<article class="fc-art-box' + (S.artSel === e.id ? " on" : "") + '" data-act="art-pick" data-id="' + esc(e.id) + '" tabindex="0" aria-label="' + esc(e.title) + '">' +
+    '<div class="fc-art-thumb">' + artView(e, "thumb") + "</div>" +
+    '<div class="fc-art-meta"><div class="fc-art-t"><span>' + esc(e.title) + "</span>" + (e.private ? '<span class="fc-tag bad">Private</span>' : "") + "</div>" +
+    '<small>' + esc(artCat(e)) + " · " + esc(e.source) + " · " + esc(artDate(e.added)) + "</small>" +
+    '<div class="fc-art-foot"><span class="fc-art-fmt"><b>' + esc(String(e.default).toUpperCase()) + "</b>" + (also.length ? "also " + esc(also.join(", ").toUpperCase()) : "only format") + "</span>" + artMenu(e) + "</div></div></article>";
+}
+function artRecord(main, banner, e) {
+  main.innerHTML = banner + '<div class="fc-art-record"><a class="fc-btn small ghost" href="#artifacts">← All artifacts</a>' +
+    '<header><h2>' + esc(e.title) + (e.private ? ' <span class="fc-tag bad">Private</span>' : "") + '</h2><small>' + esc(artCat(e)) + " · " + esc(e.source) + " · added " + esc(artDate(e.added)) + "</small>" +
+    (e.description ? "<p>" + esc(e.description) + "</p>" : "") + "</header>" +
+    '<div class="fc-art-recgrid"><div class="fc-panel fc-art-full">' + artView(e, "full") + "</div>" +
+    '<aside class="fc-panel fc-art-side"><div class="fc-art-k">Export</div><div class="fc-art-xs">' + artExports(e) + "</div>" +
+    '<div class="fc-art-k">Read by</div>' + artReaders() + '<div class="fc-art-k">Manifest entry</div>' + artManifest(e) +
+    (e.warnings && e.warnings.length ? '<p class="fc-art-warn">' + e.warnings.map(esc).join("<br>") + "</p>" : "") + "</aside></div></div>";
+}
+function artSheet(e) {
+  openSheet('<div class="fc-art-big">' + artView(e, "big") + "</div><h3>" + esc(e.title) + '</h3><div class="sub">' + esc(artCat(e)) + " · " + esc(e.source) + " · " + esc(artDate(e.added)) + "</div>" +
+    (e.description ? '<div class="desc">' + esc(e.description) + "</div>" : "") +
+    '<div class="actions">' + artMenu(e) + '<span style="flex:1"></span><button class="fc-btn" data-act="close">Close</button><a class="fc-btn go" href="#artifacts/' + esc(e.id) + '" data-act="close">Open record</a></div>');
+  $("sheet").classList.add("wide");
+}
 function renderArtifacts(main, banner) {
   const A = S.art && S.art.project === S.projectId ? S.art : null;
   if (!A) loadArtifacts();
-  const items = (A && A.items) || [], cats = (A && A.categories) || {};
-  const hint = '<p class="fc-hint">Mockups, docs, whiteboards, slides and reports for ' + esc(projectName()) + ', kept in the project\'s own repo at .forge/artifacts/ so any agent can read them.</p>';
+  const items = (A && A.items) || [];
+  if (A && S.artRecord) {
+    const e = items.find((x) => x.id === S.artRecord);
+    if (e) return artRecord(main, banner, e);
+  }
   const errs = A && A.errors && A.errors.length ? '<div class="fc-banner bad">' + A.errors.map(esc).join("<br>") + "</div>" : "";
-  const row = (e) => {
-    const also = (e.exports || []).filter((f) => f !== e.default);
-    return '<div class="fc-art"><div class="fc-art-main"><span class="t">' + esc(e.title) + "</span>" + (e.private ? '<span class="fc-tag bad">Private</span>' : "") +
-      '<small>' + esc(((cats[e.category] && cats[e.category].label) || e.category).replace(/s$/, "")) + " · " + esc(e.source) + (e.description ? " · " + esc(e.description) : "") + "</small>" +
-      (e.warnings && e.warnings.length ? '<small class="warn">' + e.warnings.map(esc).join(" ") + "</small>" : "") + "</div>" +
-      '<span class="fc-art-fmt"><b>' + esc(String(e.default).toUpperCase()) + "</b>" + (also.length ? "also " + esc(also.join(", ").toUpperCase()) : "only format") + "</span></div>";
-  };
-  const body = !A ? '<div class="fc-empty">Loading artifacts…</div>'
-    : items.length ? items.map(row).join("")
-    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project. Ask your agent in Claude Code or Cursor to save a mockup, doc or plan to this project's artifacts; Forge's artifacts rule tells it where and how.") +
-      (A.folder ? "<br><small>Looked in " + esc(A.folder) + (A.found ? "" : ", which has no manifest.json") + ".</small>" : "") + "</div>";
-  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">' + pad(items.length) + "</span></div>" + hint + errs + body + "</div>";
+  const where = '<p class="fc-hint">Saved to ' + esc(projectName()) + "/.forge/artifacts/ · readable by " + esc(((A && A.readers) || []).join(", ") || "any agent in the project") + "</p>";
+  if (!A) { main.innerHTML = banner + '<div class="fc-empty">Loading artifacts…</div>'; return; }
+  if (!items.length) {
+    main.innerHTML = banner + errs + '<div class="fc-panel fc-art-empty"><h3>No artifacts yet for ' + esc(projectName()) + "</h3><p>Mockups, docs, whiteboards, slides and reports live here, in the project's own repo, so every agent can read them. Drop a file below, or ask your agent in Claude Code or Cursor to save one here.</p>" +
+      artDrop() + (A.folder ? '<p class="fc-hint">Looked in ' + esc(A.folder) + (A.found ? "" : ", which has no manifest.json yet") + ".</p>" : "") + "</div>";
+    return;
+  }
+  const cat = S.artCat || "all";
+  const shown = items.filter((e) => cat === "all" || e.category === cat);
+  const used = new Set(items.map((e) => e.category));
+  const chips = ART_FILTERS.filter(([k]) => k === "all" || k !== "page" || used.has("page")).map(([k, l]) => {
+    const n = k === "all" ? items.length : items.filter((e) => e.category === k).length;
+    return '<button class="fc-chip' + (cat === k ? " on" : "") + '" data-act="art-cat" data-k="' + k + '">' + esc(l) + (k === "all" ? " " + pad(n) : n ? " " + n : "") + "</button>";
+  }).join("");
+  const sel = items.find((e) => e.id === S.artSel) || null;
+  main.innerHTML = banner + errs + '<div class="fc-art-layout"><div class="fc-art-mainc">' + where + artDrop() + '<div class="fc-chips mb">' + chips + "</div>" +
+    (shown.length ? '<div class="fc-art-grid">' + shown.map(artBox).join("") + "</div>" : '<div class="fc-empty">Nothing in this group yet.</div>') +
+    "</div>" + artSide(sel) + "</div>";
+}
+function fileB64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => reject(new Error("Could not read " + file.name));
+    r.readAsDataURL(file);
+  });
+}
+async function artUpload(files) {
+  if (!files || !files.length) return;
+  if (!S.projectId) { toast("Pick a project first. Files save to the open project."); return; }
+  const category = ($("artcat") && $("artcat").value) || "";
+  let saved = 0;
+  for (const f of files) {
+    if (f.size > 30 * 1024 * 1024) { toast(f.name + " is over 30 MB."); continue; }
+    S.artBusy = "Saving " + f.name + "…"; render();
+    try { await api("/api/console/artifacts/upload", { project: S.projectId, name: f.name, category, data: await fileB64(f) }); saved++; }
+    catch (e) { toast(f.name + ": " + e.message); }
+  }
+  S.artBusy = "";
+  if (saved) toast("Saved " + saved + " file" + (saved > 1 ? "s" : "") + " to " + projectName());
+  await loadArtifacts(true);
 }
 async function sendChange(target, summary) {
   if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }
@@ -601,7 +744,7 @@ async function sendChange(target, summary) {
 }
 
 /* ---------- sheets ---------- */
-function openSheet(html) { $("sheet").innerHTML = html; $("scrim").classList.add("on"); const f = $("sheet").querySelector("input,textarea,select"); if (f) f.focus(); }
+function openSheet(html) { $("sheet").classList.remove("wide"); $("sheet").innerHTML = html; $("scrim").classList.add("on"); const f = $("sheet").querySelector("input,textarea,select"); if (f) f.focus(); }
 function closeSheet() { const s = $("scrim"); if (s) s.classList.remove("on"); }
 const opt = (value, label, cur) => '<option value="' + esc(value) + '"' + (value === cur ? " selected" : "") + ">" + esc(label) + "</option>";
 const field = (id, label) => '<label class="f fc-label" for="fc-' + id + '">' + esc(label) + "</label>";
@@ -763,6 +906,23 @@ document.addEventListener("click", async (e) => {
   else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
   else if (a === "refresh") { toast(boardSource() === "local" ? "Refreshing local notes" : "Asking Linear"); loadBoard(false, true); }
   else if (a === "theme") setTheme(theme() === "dark" ? "light" : "dark");
+  else if (a === "art-cat") { S.artCat = t.dataset.k; render(); }
+  else if (a === "art-pick") {
+    if (e.target.closest("details, a, button")) return;
+    S.artSel = t.dataset.id; render();
+    const it = S.art && S.art.items.find((x) => x.id === t.dataset.id); if (it) artSheet(it);
+  }
+  else if (a === "art-choose") { const f = $("artfile"); if (f) f.click(); }
+  else if (a === "art-print") { closeSheet(); location.hash = "#artifacts/" + encodeURIComponent(t.dataset.id); setTimeout(() => {
+    document.documentElement.classList.add("fc-art-print");
+    window.addEventListener("afterprint", () => document.documentElement.classList.remove("fc-art-print"), { once: true });
+    window.print();
+  }, 400); }
+  else if (a === "art-private") {
+    try { await api("/api/console/artifacts/private", { project: S.projectId, id: t.dataset.id, private: t.dataset.v === "1" }); toast(t.dataset.v === "1" ? "Marked private: kept out of git" : "Public again"); }
+    catch (err) { toast(err.message); }
+    loadArtifacts(true);
+  }
   else if (a === "sec-sub") { S.secSub = t.dataset.k; render(); }
   else if (a === "sec-type") { S.secType = t.dataset.k; render(); }
   else if (a === "sec-pick") { S.secSel = t.dataset.id; S.secMsg = null; render(); }
@@ -773,6 +933,7 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("keydown", (e) => {
   if (!mounted) return;
   if (e.key === "Escape") closeSheet();
+  if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.act === "art-pick") e.target.click();
   if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.act === "lib-article") { e.target.click(); }
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
     e.preventDefault(); window.ForgeLibrary.state.article = "";
@@ -785,7 +946,21 @@ document.addEventListener("input", (e) => {
   if (mounted && el && el.id === "fc-libq") { Object.assign(window.ForgeLibrary.state, { q: el.value, article: "" }); render(); return; }
   if (mounted && el && el.dataset && el.dataset.tab && el.type === "search") { S.query[el.dataset.tab] = el.value.trim(); render(); }
 });
-document.addEventListener("change", (e) => { if (mounted && e.target && e.target.id === "fc-project") selectProject(e.target.value); });
+document.addEventListener("change", (e) => {
+  if (!mounted || !e.target) return;
+  if (e.target.id === "fc-project") selectProject(e.target.value);
+  if (e.target.id === "fc-artfile") { artUpload([...e.target.files]); e.target.value = ""; }
+});
+// Drag files onto the Artifacts drop zone.
+for (const type of ["dragover", "dragleave", "drop"]) {
+  document.addEventListener(type, (e) => {
+    if (!mounted || S.view !== "artifacts") return;
+    const zone = e.target && e.target.closest && e.target.closest("#fc-artdrop");
+    if (type === "dragover" && e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files")) e.preventDefault();
+    if (zone) zone.classList.toggle("over", type === "dragover");
+    if (type === "drop") { e.preventDefault(); if (zone && e.dataTransfer) artUpload([...e.dataTransfer.files]); }
+  });
+}
 
 function mount() {
   if (mounted || !$("main")) return;

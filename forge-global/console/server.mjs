@@ -27,7 +27,8 @@ import { applyUpdate, releaseStatus } from "../bin/forge-release.mjs";
 import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
-import { CATEGORIES, readArtifacts } from "./lib/artifacts.mjs";
+import os from "os";
+import { ARTIFACT_TYPES, CATEGORIES, FORMATS, addArtifact, artifactFile, artifactReaders, guessCategory, readArtifacts, setPrivate } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
 import { LinearError, createChange, createIssue, isLinked, isUuid, updateIssue } from "./lib/linear.mjs";
@@ -95,13 +96,13 @@ function send(res, code, body, type = "application/json; charset=utf-8") {
   res.end(payload);
 }
 
-function readBody(req) {
+function readBody(req, limit = 8000) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on("data", (chunk) => {
       size += chunk.length;
-      if (size > 8000) {
+      if (size > limit) {
         reject(new Error("too large"));
         req.destroy();
         return;
@@ -589,9 +590,71 @@ export function createConsoleServer() {
         if (!entry) { send(res, 400, { error: "Pick a project." }); return; }
         // The folder it read, so an empty tab says where it looked. Only on this computer.
         const where = LOOPBACK && entry.path ? { folder: path.join(entry.path, ".forge", "artifacts") } : {};
-        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES, ...where });
+        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES, readers: artifactReaders(entry.path), canEdit: LOOPBACK && !!entry.path, ...where });
       } catch (err) {
         send(res, 502, { error: err.message || "Artifacts did not load." });
+      }
+      return;
+    }
+
+    // One file the manifest lists. HTML and SVG run sandboxed so a saved page can't act as the Console.
+    if (req.method === "GET" && url.pathname === "/api/console/artifacts/file") {
+      const snap = await ensureSnapshot();
+      const entry = (snap.projects || []).find((p) => p.id === url.searchParams.get("project"));
+      const hit = entry && entry.path ? artifactFile(entry.path, url.searchParams.get("path") || "") : null;
+      if (!hit) { send(res, 404, { error: "Not found." }); return; }
+      const headers = {
+        "Content-Type": ARTIFACT_TYPES[hit.ext] || "application/octet-stream",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (hit.ext === "html" || hit.ext === "svg") headers["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https:; font-src https: data:";
+      if (url.searchParams.get("download") === "1") headers["Content-Disposition"] = 'attachment; filename="' + path.basename(hit.abs).replace(/["\\\r\n]/g, "") + '"';
+      res.writeHead(200, headers);
+      fs.createReadStream(hit.abs).pipe(res);
+      return;
+    }
+
+    // Drop a file in the Artifacts tab: it is saved to the open project's .forge/artifacts/.
+    if (req.method === "POST" && url.pathname === "/api/console/artifacts/upload") {
+      const refused = localAction(req);
+      if (refused) { send(res, 403, { error: refused }); return; }
+      let tmp = "";
+      try {
+        const body = await readBody(req, 40 * 1024 * 1024);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project to save it to." }); return; }
+        const name = path.basename(String(body.name || "")).replace(/[^\w. -]/g, "_").replace(/^\.+/, "");
+        const x = path.extname(name).slice(1).toLowerCase();
+        if (!name || !FORMATS.concat("jpeg").includes(x)) { send(res, 400, { error: "That kind of file can't go in the library. Use " + FORMATS.join(", ").toUpperCase() + "." }); return; }
+        const data = Buffer.from(String(body.data || ""), "base64");
+        if (!data.length) { send(res, 400, { error: "The file is empty." }); return; }
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), "forge-artifact-"));
+        const src = path.join(tmp, name);
+        fs.writeFileSync(src, data);
+        const category = CATEGORIES[body.category] ? body.category : guessCategory(name);
+        const item = addArtifact(entry.path, { srcPath: src, title: String(body.title || "").trim() || name.replace(/\.[^.]+$/, ""), category, source: "console-upload", project: entry.id, private: body.private === true });
+        send(res, 200, { ok: true, item });
+      } catch (err) {
+        send(res, err.message === "too large" ? 413 : 400, { error: err.message === "too large" ? "That file is over 30 MB." : err.message || "Not saved." });
+      } finally {
+        if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/artifacts/private") {
+      const refused = localAction(req);
+      if (refused) { send(res, 403, { error: refused }); return; }
+      try {
+        const body = await readBody(req);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        send(res, 200, { ok: true, item: setPrivate(entry.path, String(body.id || ""), body.private === true) });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not changed." });
       }
       return;
     }

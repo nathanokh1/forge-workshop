@@ -53,4 +53,4 @@ Don't do this for code, tests, configs, memory files or scratch notes. Save what
 - `private: true` keeps the file on this computer: add its path to `.gitignore` and don't commit it. The entry can still be committed.
 - `lfs: true` for files over 10 MB tracked with Git LFS.
 
-The Console checks every entry and shows what's wrong under the item, so open the Artifacts tab after you save.
+The Console checks every entry and shows what's wrong under the item, so open the Artifacts tab after you save. People can also drop files on the Artifacts tab (or use Choose files); the Console copies them in and writes the entry with `"source": "console-upload"`. Each item has its own page at `#artifacts/<id>` with a full view, the manifest entry and Export.
