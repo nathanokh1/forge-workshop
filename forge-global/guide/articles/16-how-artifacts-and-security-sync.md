@@ -32,7 +32,9 @@ The Console on your computer reads files on your computer. A website copy of the
 - **Where they live:** in each project's `.forge/artifacts/` folder, next to the code, so every agent working on the project can read them.
 - **How they get to the website:** the website reads the project's GitHub repo, **main branch only**. Until the library is on main, the website shows fewer artifacts, or none.
 - **What Send to GitHub does:** it takes main as it is on GitHub, swaps in your `.forge/artifacts/` folder, and pushes one commit straight to main. It doesn't use or change the branch you're working on, and it doesn't take any of your other unsaved work. If your project folder is behind GitHub, that's fine.
-- **After the first send,** files you drop into the Artifacts tab are sent by themselves.
+- **After the first send, it keeps itself in step.** New work on this computer goes up by itself, and anything saved straight to GitHub (by a cloud agent, say) comes down by itself. A send never removes what's only on GitHub.
+- **Flows and agent instructions go too.** `docs/console/console.json` (Flows) and `AGENTS.md` go up with the library, so the website shows the same flows and cloud agents read the same rules. If GitHub already has a newer copy of one of them, Forge leaves it alone.
+- **Connect your AI** (Artifacts, Flows, or Project settings) teaches the project's agents to save their mockups, docs and flows here by themselves, and gives you prompts to bring in work from claude.ai or ChatGPT.
 - **Private items** (Mark private) never leave your computer. The website shows a placeholder for them.
 - **Big files** (PDF, Office files, files over a few MB) go through Git LFS. GitHub keeps only a pointer, so the website shows a placeholder and they open on your computer.
 

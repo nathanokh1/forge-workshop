@@ -83,3 +83,56 @@ test("no git repo: blocked, not a crash", async () => {
   assert.equal((await artifactsGitState(root)).state, "blocked");
   await assert.rejects(sendArtifacts(root));
 });
+
+test("items only on GitHub come down to this computer, and a send never removes them", async () => {
+  const { root, remote } = repo();
+  // A cloud agent saves an artifact straight to GitHub.
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "forge-art-cloud-"));
+  execFileSync("git", ["clone", "-q", remote, other]);
+  git(other, "config", "user.email", "c@example.com"); git(other, "config", "user.name", "C");
+  await sendArtifacts(root);
+  git(other, "pull", "-q");
+  const src = path.join(other, "..", "cloud-" + path.basename(other) + ".md"); fs.writeFileSync(src, "# Cloud\n");
+  addArtifact(other, { srcPath: src, title: "From the cloud", category: "doc", source: "claude-code", project: "demo" });
+  git(other, "add", "."); git(other, "commit", "-q", "-m", "cloud"); git(other, "push", "-q", "origin", "main");
+  // This computer adds its own before it knows.
+  const mine = path.join(root, "..", "mine.md"); fs.writeFileSync(mine, "# Mine\n");
+  addArtifact(root, { srcPath: mine, title: "Mine", category: "doc", source: "console-upload", project: "demo" });
+  await sendArtifacts(root);
+  const onMain = JSON.parse(git(remote, "show", "main:.forge/artifacts/manifest.json")).items.map((e) => e.id);
+  assert.ok(onMain.includes("from-the-cloud") && onMain.includes("mine"), onMain.join(","));
+  const local = JSON.parse(fs.readFileSync(path.join(root, ".forge/artifacts/manifest.json"), "utf8")).items.map((e) => e.id);
+  assert.ok(local.includes("from-the-cloud"));
+  assert.ok(fs.existsSync(path.join(root, ".forge/artifacts/from-the-cloud")));
+  assert.equal((await artifactsGitState(root)).state, "sent");
+});
+
+test("a project with nothing here but a library on GitHub says so, and Get brings it down", async () => {
+  const { root, remote } = repo();
+  await sendArtifacts(root);
+  const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "forge-art-fresh-"));
+  execFileSync("git", ["clone", "-q", remote, fresh]);
+  fs.rmSync(path.join(fresh, ".forge"), { recursive: true, force: true });
+  const s = await artifactsGitState(fresh);
+  assert.equal(s.state, "behind");
+  const { getFromGitHub } = await import("../console/lib/artifacts-git.mjs");
+  assert.equal((await getFromGitHub(fresh)).got, 1);
+  assert.equal((await artifactsGitState(fresh)).state, "sent");
+});
+
+test("flows changed on this computer go with a send, but never over newer flows on GitHub", async () => {
+  const { root, remote } = repo();
+  fs.mkdirSync(path.join(root, "docs", "console"), { recursive: true });
+  fs.writeFileSync(path.join(root, "docs", "console", "console.json"), JSON.stringify({ flows: { items: [{ id: "a", title: "A", mermaid: "flowchart LR\n A-->B" }] } }));
+  await sendArtifacts(root);
+  assert.match(git(remote, "show", "main:docs/console/console.json"), /"id":"a"/);
+  // Someone changes the flows on GitHub; this computer's older copy must not win.
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "forge-art-flows-"));
+  execFileSync("git", ["clone", "-q", remote, other]);
+  git(other, "config", "user.email", "c@example.com"); git(other, "config", "user.name", "C");
+  fs.writeFileSync(path.join(other, "docs", "console", "console.json"), JSON.stringify({ flows: { items: [{ id: "b" }] } }));
+  git(other, "commit", "-qam", "flows"); git(other, "push", "-q", "origin", "main");
+  fs.writeFileSync(path.join(root, "docs", "console", "console.json"), JSON.stringify({ flows: { items: [{ id: "stale" }] } }));
+  await sendArtifacts(root);
+  assert.match(git(remote, "show", "main:docs/console/console.json"), /"id":"b"/);
+});

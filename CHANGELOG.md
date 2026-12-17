@@ -2,6 +2,17 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.23 (2026-12-17)
+
+### In plain words
+
+- New **Connect your AI** window, from Artifacts, Flows and Project settings. One press teaches the project's agents (Claude Code, Cursor, Codex) to save mockups, docs and flows into the Console by themselves. It also gives copy-ready prompts: bring in your claude.ai work, draw this project's flows, and instructions for a claude.ai or ChatGPT project.
+- Artifacts keep themselves in step both ways. New work on this computer goes to GitHub by itself, and items saved straight to GitHub come down by themselves. A send never removes what's only on GitHub.
+- Flows (docs/console/console.json) and agent instructions (AGENTS.md) go to GitHub with the library, so the website shows the same flows. A newer copy on GitHub is never overwritten.
+- Project settings shows two more rows: AI agents and Flows.
+- Empty Flows and Artifacts tabs now have a Connect your AI button instead of instructions to edit files.
+- Fixed: a project with the starter console.json was called "Project" instead of its own name.
+
 ## v0.1.22 (2026-12-17)
 
 ### In plain words
