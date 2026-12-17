@@ -170,9 +170,19 @@ async function loadBoard(quiet, fresh) {
 }
 
 /* ---------- render ---------- */
+// The Forge version this copy came from: the website loads console.js?v=<version>; the
+// Console on this computer shows it in the header. The footer repeats it on both copies.
+const SCRIPT_VERSION = ((/[?&]v=(\d+\.\d+\.\d+)/.exec((document.currentScript && document.currentScript.src) || "")) || [])[1] || "";
+function renderFooter() {
+  const head = document.getElementById("fo-version");
+  const v = SCRIPT_VERSION || (head && /^\d/.test(head.textContent.trim()) ? head.textContent.trim().replace(/^v/, "") : "");
+  let f = $("foot");
+  if (!f) { const main = $("main"); if (!main) return; f = document.createElement("p"); f.id = "fc-foot"; f.className = "fc-wrap fc-foot"; main.after(f); }
+  f.textContent = v ? "Forge Console v" + v : "Forge Console";
+}
 function render() {
   if (!mounted || S.dragging) return;
-  renderNav(); renderSync();
+  renderNav(); renderSync(); renderFooter();
   const main = $("main");
   if (S.view === "projects") { renderWelcome(main); return; }
   if (S.view === "library") {
@@ -1026,6 +1036,7 @@ function unmount() {
   mounted = false;
   clearInterval(clockTimer); clearInterval(pollTimer);
   destroySortables();
+  const f = $("foot"); if (f) f.remove();
 }
 window.ForgeConsole = { mount, unmount };
 })();

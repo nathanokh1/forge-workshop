@@ -616,3 +616,4 @@ a.fc-btn { text-decoration: none; display: inline-block; color: var(--text); }
 .fc-hr p { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
 .fc-hr p a { color: var(--accent); }
 .fc-hr .fc-row { gap: 8px; flex-wrap: wrap; }
+.fc-foot { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); padding-top: 18px; padding-bottom: 24px; }

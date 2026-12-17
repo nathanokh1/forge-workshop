@@ -2,6 +2,25 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.16 (2026-12-17)
+
+### In plain words
+
+- The Board now reads Linear live: when you open it, switch projects, every minute, and when you press Refresh. It says "Updated from Linear at 8:04 PM". Moving a card changes it in Linear.
+- Forge needs a Linear personal API key for this. Add it in Connections, under Keys (Linear). Until you do, the Board says so in red.
+- The Board never shows cards that aren't from Linear without saying so. If Linear can't be reached you get a red banner with the reason, a Retry button, and your last Linear copy with its time. Projects not linked to Linear show their notes, labeled "Local notes, not Linear."
+- The Artifacts tab is now a grid of boxes with real previews. Click one for a large view, or open its own page to see it full size and export it. Drop files on the tab to add them, and mark items private.
+- New, off unless you turn it on: "Show my security ratings on my hosted Console" in the Security tab. See the Guide article "Security ratings on your hosted Console" for what it sends and how to delete it.
+- The footer shows the Console's Forge version, on this computer and on a website copy.
+
+### Details
+
+- New `console/lib/linear.mjs`: loads LINEAR_API_KEY from the environment, the Windows user registry, the PowerShell profile or shell profile files; tries the project UUID and URL slug before a short id like P-NOK-1, which Linear's API doesn't accept. The last good copy of each Board is kept outside any repo (`%LOCALAPPDATA%\Forge\linear-cache` on Windows).
+- `snapshot.json` is now only an offline copy, never the Board's main source.
+- New routes: `/api/console/artifacts/file` (only files the manifest lists; saved pages run sandboxed), `/api/console/artifacts/upload`, `/api/console/artifacts/private`, `/api/console/hosted-ratings`.
+- New `console/lib/hosted-ratings.mjs`. Its setting and secret live in the app settings folder, never in a repo. With it off, nothing is sent.
+- New `docs/releasing.md` with the release checklist.
+
 ## v0.1.15 (2026-12-16)
 
 ### In plain words
