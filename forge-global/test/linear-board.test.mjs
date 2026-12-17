@@ -227,6 +227,34 @@ test("projects that only name their Linear board in backlog.md still read Linear
   }
 });
 
+test("an old saved project list (snapshot.json from an earlier version) doesn't hide the backlog link", { skip: process.platform === "win32" }, async () => {
+  const fake = fakeLinear("lin_api_test");
+  await new Promise((r) => fake.server.listen(0, "127.0.0.1", r));
+  const { base, env } = setup("lin_api_test");
+  const atelier = makeProject(base, "Atelier", null);
+  fs.writeFileSync(path.join(atelier, "memory", "backlog.md"), "# Backlog\n\n- Project: Atelier\n- Board: https://linear.app/nathanokh/project/atelier\n");
+  const cfg = JSON.parse(fs.readFileSync(env.FORGE_CONFIG, "utf8"));
+  cfg.projects.push({ id: "atelier", name: "Atelier", path: atelier });
+  fs.writeFileSync(env.FORGE_CONFIG, JSON.stringify(cfg));
+  // What v0.1.16 saved: Atelier marked as not linked, with its backlog lines as LOC cards.
+  fs.writeFileSync(env.FORGE_CONSOLE_SNAPSHOT, JSON.stringify({ generatedAt: "2026-12-16T00:00:00Z", projects: [
+    { id: "atelier", name: "Atelier", path: atelier, url: "", linear: {}, boardSource: "local",
+      statuses: [{ id: "backlog", name: "Backlog", type: "backlog" }], issues: [{ id: "LOC-1", title: "Board: https://linear.app/nathanokh/project/atelier", status: "Backlog" }] },
+  ] }));
+  env.FORGE_LINEAR_API = `http://127.0.0.1:${fake.server.address().port}/graphql`;
+  for (const k of ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"]) delete env[k];
+  const c = await startConsole(env);
+  try {
+    const a = await c.get("/api/console/board?project=atelier");
+    assert.equal(a.boardSource, "linear", JSON.stringify(a.linearError));
+    assert.equal(a.linearError, null);
+    assert.equal(a.project.linearId, "77777777-7777-4777-8777-777777777777");
+    assert.ok(!a.issues.some((i) => /^LOC-/.test(i.id)));
+  } finally {
+    c.child.kill(); fake.server.close();
+  }
+});
+
 test("the Board screen has the honest banners", () => {
   const js = fs.readFileSync(path.join(GLOBAL, "console", "console.js"), "utf8");
   assert.ok(js.includes("Can\\'t reach Linear. These are not your live cards."));

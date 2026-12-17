@@ -32,7 +32,7 @@ import { ARTIFACT_TYPES, CATEGORIES, FORMATS, addArtifact, artifactFile, artifac
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
 import { LinearError, createChange, createIssue, isLinked, isUuid, updateIssue } from "./lib/linear.mjs";
-import { linearOrStale, loadContent } from "./lib/snapshot.mjs";
+import { linearOrStale, loadContent, relink } from "./lib/snapshot.mjs";
 import { deleteFromSite, publicSettings, pushRatings, readSettings, turnOff, turnOn } from "./lib/hosted-ratings.mjs";
 
 // Paused (from the tray or the Console): no update checks and no automatic library sync.
@@ -236,7 +236,12 @@ function scheduleRatingsPush() {
 }
 
 async function ensureSnapshot() {
-  if (fs.existsSync(SNAPSHOT_FILE)) return loadSnapshot();
+  if (fs.existsSync(SNAPSHOT_FILE)) {
+    // Read each project's Linear link fresh: the saved snapshot may predate it.
+    const snap = loadSnapshot();
+    if (snap && Array.isArray(snap.projects)) snap.projects = snap.projects.map(relink);
+    return snap;
+  }
   const { data: config } = findForgeConfig();
   const snap = await buildSnapshot({ config });
   writeSnapshot(snap, SNAPSHOT_FILE);

@@ -89,6 +89,40 @@ function safeResolve(p) {
 }
 
 /**
+ * Which Linear project a Forge project uses: memory/ops/project.json "linear"; else the
+ * Console's project list; else the first Linear project address in the project's backlog
+ * or agent instructions. Read from the project's files each time, so a link added later
+ * (or a Console update that reads links from more places) shows up without a rebuild.
+ */
+export function linkFor(projectPath, entry = {}, pj = null, name = "") {
+  if (!pj) pj = readJson(path.join(projectPath, "memory", "ops", "project.json"), {}) || {};
+  let linear = isLinked(pj.linear) ? pj.linear : isLinked(entry.linear) ? entry.linear : null;
+  if (!linear) {
+    const link = findLinearLink(projectPath) || (/linear\.app\/[^/]+\/project\//.test(String(entry.url || "")) ? { projectUrl: entry.url, from: "config" } : null);
+    linear = link ? { projectUrl: link.projectUrl, linkedFrom: link.from } : {};
+  }
+  if (isLinked(linear)) linear = { ...linear, name: linear.name || String(name || entry.name || path.basename(projectPath)) };
+  return linear;
+}
+
+/**
+ * A project from a saved snapshot, with its Linear link read again from its files.
+ * snapshot.json can be older than the Console reading it.
+ */
+export function relink(entry) {
+  if (!entry || !entry.path) return entry;
+  try {
+    if (!fs.statSync(entry.path).isDirectory()) return entry;
+  } catch {
+    return entry;
+  }
+  // Only the project's own files count here, not the link the old snapshot saved.
+  const linear = linkFor(entry.path, {}, null, entry.name);
+  if (!isLinked(linear)) return isLinked(entry.linear) ? entry : { ...entry, linear: {} };
+  return { ...entry, linear, url: entry.url && !/linear\.app/.test(entry.url) ? entry.url : linear.projectUrl || entry.url || "" };
+}
+
+/**
  * Discover Forge projects from config.projects and an optional projects folder.
  */
 export function discoverProjects(config = {}, env = process.env) {
@@ -102,14 +136,7 @@ export function discoverProjects(config = {}, env = process.env) {
     const name = entry.name || pj.name || path.basename(projectPath);
     const id = entry.id || pj.linear?.projectId || slugId(name, projectPath);
     if (found.has(projectPath)) return;
-    // The link from project.json; else from the Console's project list; else the first
-    // Linear project address in the project's backlog or agent instructions.
-    let linear = isLinked(pj.linear) ? pj.linear : isLinked(entry.linear) ? entry.linear : null;
-    if (!linear) {
-      const link = findLinearLink(projectPath) || (/linear\.app\/[^/]+\/project\//.test(String(entry.url || "")) ? { projectUrl: entry.url, from: "config" } : null);
-      linear = link ? { projectUrl: link.projectUrl, linkedFrom: link.from } : {};
-    }
-    if (isLinked(linear)) linear = { ...linear, name: linear.name || String(name) };
+    const linear = linkFor(projectPath, entry, pj, name);
     found.set(projectPath, {
       id: String(id),
       name: String(name),

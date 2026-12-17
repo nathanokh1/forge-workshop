@@ -2,6 +2,16 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.18 (2026-12-17)
+
+### In plain words
+
+- Fixed: after updating to v0.1.17, the Board could still show "Local notes". The Console keeps a saved list of your projects, and the list saved by the older version still said those projects weren't linked to Linear. The Console now reads each project's Linear link from its files every time, so the saved list can't hide it.
+
+### Details
+
+- `lib/snapshot.mjs`: `linkFor` holds the link lookup, and `relink` re-reads it for a project from a saved `snapshot.json`. `server.mjs` `ensureSnapshot` relinks every project it loads.
+
 ## v0.1.17 (2026-12-17)
 
 ### In plain words
