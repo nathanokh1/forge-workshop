@@ -33,6 +33,7 @@ import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRati
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
 import { LinearError, createChange, createIssue, isLinked, isUuid, updateIssue } from "./lib/linear.mjs";
 import { linearOrStale, loadContent } from "./lib/snapshot.mjs";
+import { deleteFromSite, publicSettings, pushRatings, readSettings, turnOff, turnOn } from "./lib/hosted-ratings.mjs";
 
 // Paused (from the tray or the Console): no update checks and no automatic library sync.
 // Kept in a file beside config.json so it survives a restart.
@@ -58,6 +59,7 @@ function runSecuritySync() {
 function syncIfDue() {
   try {
     if (isPaused()) return;
+    if (readSettings().enabled) setTimeout(() => sendRatingsNow().catch((e) => console.error("Ratings to your site:", e.message || e)), 10000);
     if (syncDue(libraryPath(findForgeConfig().path))) runSecuritySync().catch((e) => console.error("Library sync:", e.message || e));
   } catch (e) {
     console.error("Library sync:", e.message || e);
@@ -218,6 +220,19 @@ async function entryForIssue(uuid) {
     if (hit && (hit.board.issues || []).some((i) => i.uuid === uuid)) return p;
   }
   return null;
+}
+
+/* Opt-in copy of ratings to the user's own site (lib/hosted-ratings.mjs). Off by default. */
+let pushTimer = null;
+async function sendRatingsNow() {
+  if (!readSettings().enabled) return { sent: false, reason: "off" };
+  const snap = await ensureSnapshot();
+  return pushRatings({ projects: snap.projects || [], library: readLibrary(libraryPath(findForgeConfig().path)) });
+}
+function scheduleRatingsPush() {
+  if (!readSettings().enabled) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => sendRatingsNow().catch((e) => console.error("Ratings to your site:", e.message || e)), 3000);
 }
 
 async function ensureSnapshot() {
@@ -548,6 +563,29 @@ export function createConsoleServer() {
       return;
     }
 
+    if (url.pathname === "/api/console/hosted-ratings") {
+      if (!LOOPBACK) { send(res, 403, { error: "Only available when the Console runs on this computer." }); return; }
+      if (req.method === "GET") { send(res, 200, publicSettings(readSettings())); return; }
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const body = await readBody(req);
+        if (body.action === "on") {
+          const s = turnOn(body.url);
+          // The secret is shown once, so the user can give it to their site.
+          send(res, 200, { ...publicSettings(s), secret: s.secret });
+        } else if (body.action === "off") send(res, 200, publicSettings(turnOff()));
+        else if (body.action === "send") {
+          const r = await sendRatingsNow();
+          send(res, r.sent ? 200 : r.reason === "off" ? 409 : 502, { ...publicSettings(readSettings()), ...(r.sent ? {} : { error: r.reason === "off" ? "The setting is off." : r.error }) });
+        } else if (body.action === "delete") { await deleteFromSite(); send(res, 200, publicSettings(readSettings())); }
+        else send(res, 400, { error: "Unknown action." });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not changed." });
+      }
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/console/security/sync") {
       const blocked = localAction(req);
       if (blocked) { send(res, 403, { error: blocked }); return; }
@@ -573,6 +611,7 @@ export function createConsoleServer() {
         const rating = url.pathname.endsWith("/rate")
           ? setRating(entry.path, library, { id, status: String(body.status || ""), auditId: String(body.audit || "") })
           : setRoadmap(entry.path, library, { id, item: String(body.item || ""), done: body.done === true });
+        scheduleRatingsPush();
         send(res, 200, { ok: true, rating });
       } catch (err) {
         send(res, err instanceof SecurityError ? 409 : 400, { error: err.message || "Bad request." });

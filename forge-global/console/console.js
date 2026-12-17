@@ -505,15 +505,17 @@ function renderSecurity(main, banner) {
   const stats = '<div class="fc-telemetry">' + stat("Tracked", pad(entries.length)) + stat("High threat", pad(count("high")), "sec-high") +
     stat("Consider", pad(count("consider")), "sec-consider") + stat("Safe", pad(count("safe")), "sec-safe") + stat("Library synced", X.library.syncedAt ? ago(X.library.syncedAt) : "Never") + "</div>";
   const foot = '<p class="fc-sec-foot">The library holds the OWASP Top 10, the OWASP Top 10 for LLM apps and recent CISA Known Exploited Vulnerabilities. It syncs when the Console starts and again every 7 days, or when you press Sync library. New entries arrive unrated for your review. A rating turns green only when a passing audit backs it.</p>';
+  const synced = X.hosted && X.syncedAt ? '<p class="fc-hint">Ratings from your computer, synced ' + esc(ago(X.syncedAt)) + ". Read-only here; change them in the Console on your computer.</p>" : "";
+  const share = X.hosted ? "" : hostedRatingsPanel();
   const syncing = S.secSyncing || X.syncing;
   const last = X.lastSync && X.lastSync.errors && X.lastSync.errors.length ? '<span class="fc-smsg">' + X.lastSync.errors.map(esc).join(" ") + "</span>" : "";
   const sync = X.canSync ? '<div class="fc-row fc-ssync"><button class="fc-btn" data-act="sec-sync"' + (syncing ? " disabled" : "") + ">" + (syncing ? "Syncing…" : "Sync library") + "</button>" +
     '<span class="fc-sseen">' + (X.library.syncedAt ? "Last synced " + esc(ago(X.library.syncedAt)) : "Not synced yet") + "</span>" + last + "</div>" : "";
   if (!entries.length) {
-    main.innerHTML = banner + subs + err + stats + sync + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
+    main.innerHTML = banner + subs + err + synced + stats + sync + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
       '<div class="fc-empty">' + (X.hosted
-        ? "The threat library and its ratings stay on the computer that runs Forge, so they don't show on the website. Open the Console on that computer to review and rate threats for " + esc(projectName()) + "."
-        : syncing ? "Syncing the threat library…" : "The threat library is empty on this computer. Press Sync library to fill it. Nothing is rated for " + esc(projectName()) + " yet.") + "</div></div>" + foot;
+        ? "Your ratings stay on the computer that runs Forge. To see them here, turn on \"Show my security ratings on my hosted Console\" in the Security tab on that computer."
+        : syncing ? "Syncing the threat library…" : "The threat library is empty on this computer. Press Sync library to fill it. Nothing is rated for " + esc(projectName()) + " yet.") + "</div></div>" + foot + share;
     return;
   }
   const type = S.secType || "all", q = (S.query.security || "").toLowerCase();
@@ -543,7 +545,7 @@ function renderSecurity(main, banner) {
       '<span class="bx" aria-hidden="true">' + (done.has(it.id) ? "[x]" : "[ ]") + "</span>" + esc(it.text) + "</button></li>").join("") + "</ul>" : "") +
     '<div class="fc-row"><button class="fc-btn" disabled title="Audits run once the security agents are set up.">Run audit</button><span class="fc-sseen">' + esc(seen) + "</span></div></aside>";
   main.innerHTML = banner + subs + err + stats + sync + controls +
-    '<div class="fc-sgrid"><section class="fc-panel fc-slist-wrap" aria-label="Threat library">' + (rows || '<p class="fc-empty">Nothing matches. Clear the search or pick another filter.</p>') + "</section>" + detail + "</div>" + foot;
+    '<div class="fc-sgrid"><section class="fc-panel fc-slist-wrap" aria-label="Threat library">' + (rows || '<p class="fc-empty">Nothing matches. Clear the search or pick another filter.</p>') + "</section>" + detail + "</div>" + foot + share;
   if (keepFocus) { const el = $("q-security"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
 }
 // Unrated and added in the last 14 days.
@@ -565,6 +567,47 @@ async function secPost(path, body) {
   } catch (e) { S.secMsg = { id: S.secSel, text: e.message }; }
   render();
 }
+/* "Show my security ratings on my hosted Console": off unless the user turns it on. */
+async function loadHostedRatings() {
+  if (S.hosted || S.hrLoading) return;
+  S.hrLoading = true;
+  try { S.hr = await api("/api/console/hosted-ratings"); } catch { S.hr = { unavailable: true }; }
+  S.hrLoading = false;
+  if (S.view === "security") render();
+}
+function hostedRatingsPanel() {
+  if (!S.hr) { loadHostedRatings(); return ""; }
+  if (S.hr.unavailable) return "";
+  const H = S.hr;
+  const state = H.enabled
+    ? "On. Sending to " + esc(H.url) + (H.sentAt ? ", last sent " + esc(ago(H.sentAt)) : ", nothing sent yet") + "."
+    : "Off. Nothing leaves this computer.";
+  return '<div class="fc-panel fc-hr"><div class="fc-wh"><h3>Show my security ratings on my hosted Console</h3><span class="count">' + (H.enabled ? "ON" : "OFF") + "</span></div>" +
+    "<p>" + state + ' <a href="#library" data-act="lib-article" data-v="hosted-security-ratings">What gets sent?</a></p>' +
+    (H.error ? '<p class="fc-smsg" role="alert">' + esc(H.error) + "</p>" : "") +
+    '<div class="fc-row">' + (H.enabled
+      ? '<button class="fc-btn" data-act="hr-send">Send now</button><button class="fc-btn" data-act="hr-off">Turn off</button><button class="fc-btn ghost" data-act="hr-delete">Delete from my site</button>'
+      : '<button class="fc-btn" data-act="hr-setup">Set up</button>') + "</div></div>";
+}
+function hrSetupSheet() {
+  openSheet("<h3>Show my security ratings on my hosted Console</h3>" +
+    '<div class="desc">Forge will send each project\'s ratings and audit results to your own website over HTTPS, with a secret only your site knows. Your site keeps them in private storage and shows them only after you log in. Nothing goes to Forge or to any git repo. You can turn it off and delete the copy any time.</div>' +
+    field("hrUrl", "Your site's address") + '<input type="url" id="fc-hrUrl" placeholder="https://example.com" value="' + esc((S.hr && S.hr.url) || "") + '">' +
+    '<div class="actions"><button class="fc-btn" data-act="close">Cancel</button><button class="fc-btn go" data-act="hr-on">Turn on</button></div>');
+}
+function hrSecretSheet(secret) {
+  openSheet("<h3>Give this secret to your site</h3>" +
+    '<div class="sub">Shown once. Forge keeps its own copy on this computer.</div>' +
+    '<div class="desc" style="font-family:var(--mono);user-select:all">' + esc(secret) + "</div>" +
+    '<div class="desc">1. On your host (for Vercel: Project, Settings, Environment Variables), add FORGE_RATINGS_SECRET with this value, and connect a private Blob store.\n2. Redeploy the site.\n3. Come back and press Send now.</div>' +
+    '<div class="actions"><button class="fc-btn" data-act="copy" data-msg="Copied. Paste it into your site settings." data-text="' + esc(secret) + '">Copy secret</button><button class="fc-btn go" data-act="close">Done</button></div>');
+}
+async function hrAction(action, extra) {
+  try { const r = await api("/api/console/hosted-ratings", { action, ...extra }); S.hr = r; return r; }
+  catch (e) { toast(e.message); S.hr = null; return null; }
+  finally { if (S.view === "security") render(); }
+}
+
 async function loadArtifacts(force) {
   const id = S.projectId;
   if (!id || (S.artLoading === id && !force)) return;
@@ -903,9 +946,14 @@ document.addEventListener("click", async (e) => {
   else if (a === "add-project") { if (!S.adding) addProject(t.dataset.path); }
   else if (a === "pick") { location.hash = "#overview"; selectProject(t.dataset.id); }
   else if (a === "open-cursor") { try { await api("/api/console/open", { projectId: t.dataset.id }); toast("Opening in Cursor"); } catch (err) { toast(err.message); } }
-  else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
+  else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast(t.dataset.msg || "Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
   else if (a === "refresh") { toast(boardSource() === "local" ? "Refreshing local notes" : "Asking Linear"); loadBoard(false, true); }
   else if (a === "theme") setTheme(theme() === "dark" ? "light" : "dark");
+  else if (a === "hr-setup") hrSetupSheet();
+  else if (a === "hr-on") { const u = $("hrUrl").value.trim(); if (!u) return $("hrUrl").focus(); const r = await hrAction("on", { url: u }); if (r && r.secret) hrSecretSheet(r.secret); }
+  else if (a === "hr-off") { await hrAction("off"); toast("Turned off. Nothing more will be sent."); }
+  else if (a === "hr-send") { toast("Sending to your site"); const r = await hrAction("send"); if (r && !r.error) toast("Sent to your site"); }
+  else if (a === "hr-delete") { if (confirm("Delete the ratings copy on your site and turn this off?")) { const r = await hrAction("delete"); if (r) toast("Deleted from your site and turned off"); } }
   else if (a === "art-cat") { S.artCat = t.dataset.k; render(); }
   else if (a === "art-pick") {
     if (e.target.closest("details, a, button")) return;

@@ -613,3 +613,6 @@ a.fc-btn { text-decoration: none; display: inline-block; color: var(--text); }
   .fc-art-full { position: absolute; left: 0; top: 0; width: 100%; border: 0; overflow: visible; background: #fff; color: #000; }
   .fc-art-full iframe { height: 100vh; }
 }
+.fc-hr p { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
+.fc-hr p a { color: var(--accent); }
+.fc-hr .fc-row { gap: 8px; flex-wrap: wrap; }
