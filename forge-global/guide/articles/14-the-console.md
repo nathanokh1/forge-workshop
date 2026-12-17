@@ -26,6 +26,7 @@ The Console runs on your computer at `http://127.0.0.1:8771`. Your Forge version
 
 ## Along the top
 
+- **Project settings:** this project's folder, GitHub repo, Linear board, artifacts and security sharing, each with a light (green, orange, red) and a button to fix or connect it. **Check again** asks GitHub and Linear right now.
 - **+ Add project:** from this computer or from GitHub.
 - **Connections:** GitHub, Linear, agent tools and keys.
 - **How it works:** a quick explanation, your version, and a check for updates.

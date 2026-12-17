@@ -276,3 +276,45 @@ test("switching projects never sticks on Loading, and Security keeps sharing in 
   const css = fs.readFileSync(path.join(GLOBAL, "console", "console.css"), "utf8");
   assert.match(css, /prefers-reduced-motion: no-preference[\s\S]*translateY\(-2px\)/);
 });
+
+test("a project with no Linear link uses the Linear project with its name; Project settings can link, turn off and turn on", { skip: process.platform === "win32" }, async () => {
+  const fake = fakeLinear("lin_api_test");
+  await new Promise((r) => fake.server.listen(0, "127.0.0.1", r));
+  const { base, env } = setup("lin_api_test");
+  // Like Bap: a Linear project with the same name exists, but nothing in the files links it.
+  const atelier = makeProject(base, "atelier", null);
+  const cfg = JSON.parse(fs.readFileSync(env.FORGE_CONFIG, "utf8"));
+  cfg.projects.push({ id: "atelier", name: "atelier", path: atelier });
+  fs.writeFileSync(env.FORGE_CONFIG, JSON.stringify(cfg));
+  env.FORGE_LINEAR_API = `http://127.0.0.1:${fake.server.address().port}/graphql`;
+  for (const k of ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"]) delete env[k];
+  const c = await startConsole(env);
+  try {
+    const a = await c.get("/api/console/board?project=atelier");
+    assert.equal(a.boardSource, "linear", JSON.stringify(a.linearError));
+    assert.equal(a.project.linearId, "77777777-7777-4777-8777-777777777777");
+    const n = await c.get("/api/console/board?project=notes");
+    assert.equal(n.boardSource, "local", "no Linear project is named notes");
+
+    const st = await c.get("/api/console/project-status?project=atelier");
+    assert.equal(st.linear.state, "ok");
+    assert.match(st.linear.text, /found by its name/);
+    assert.ok(st.linear.choices.length >= 2);
+    assert.equal(st.folder.state, "warn", "not a git repo");
+
+    assert.equal((await c.post("/api/console/project-link", { project: "atelier", off: true })).status, 200);
+    assert.equal((await c.get("/api/console/board?project=atelier&fresh=1")).boardSource, "local");
+    assert.equal((await c.get("/api/console/project-status?project=atelier")).linear.state, "off");
+
+    assert.equal((await c.post("/api/console/project-link", { project: "notes", url: "https://linear.app/x/project/forge-1f09f9a031ff", name: "Forge", id: P_UUID })).status, 200);
+    const linked = await c.get("/api/console/board?project=notes&fresh=1");
+    assert.equal(linked.boardSource, "linear");
+    assert.equal(linked.project.linearId, P_UUID);
+    assert.equal((await c.post("/api/console/project-link", { project: "notes", url: "https://evil.example/x" })).status, 400);
+
+    assert.equal((await c.post("/api/console/project-link", { project: "atelier" })).status, 200);
+    assert.equal((await c.get("/api/console/board?project=atelier&fresh=1")).boardSource, "linear", "turned on again: found by name");
+  } finally {
+    c.child.kill(); fake.server.close();
+  }
+});

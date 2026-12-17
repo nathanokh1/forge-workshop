@@ -2,6 +2,18 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.22 (2026-12-17)
+
+### In plain words
+
+- Boards link to Linear by themselves: a project with no Linear link in its files uses the Linear project with the same name (or folder name). Projects like Bap now show their real cards with nothing to type.
+- New **Project settings** button at the top. One window per project shows its folder, GitHub repo, Linear board, artifacts and security sharing, each with a light and a button: Link, Turn off, Turn on, Send to GitHub, Open on GitHub, Open in Linear, Set up. **Check again** asks GitHub and Linear right now.
+- The "Local notes, not Linear" banner now has a **Link to Linear** button instead of instructions to edit a file. After you link, the Board switches over by itself.
+
+### Details
+
+- `lib/project-status.mjs` (`projectStatus`, `setProjectLink`), `listLinearProjects` and `nameMatches` in `lib/linear.mjs`. `GET /api/console/project-status` (this computer only), `POST /api/console/project-link` (writes `linear` in memory/ops/project.json; `{ off: true }` turns Linear off for a project).
+
 ## v0.1.21 (2026-12-17)
 
 ### In plain words

@@ -32,7 +32,8 @@ import { artifactsGitState, sendArtifacts } from "./lib/artifacts-git.mjs";
 import { ARTIFACT_TYPES, CATEGORIES, FORMATS, addArtifact, artifactFile, artifactReaders, guessCategory, readArtifacts, setPrivate } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
-import { LinearError, createChange, createIssue, isLinked, isUuid, updateIssue } from "./lib/linear.mjs";
+import { LinearError, createChange, createIssue, isLinked, isUuid, listLinearProjects, nameMatches, updateIssue } from "./lib/linear.mjs";
+import { projectStatus, setProjectLink } from "./lib/project-status.mjs";
 import { linearOrStale, loadContent, relink } from "./lib/snapshot.mjs";
 import { deleteFromSite, publicSettings, pushRatings, readSettings, turnOff, turnOn } from "./lib/hosted-ratings.mjs";
 
@@ -236,16 +237,31 @@ function scheduleRatingsPush() {
   pushTimer = setTimeout(() => sendRatingsNow().catch((e) => console.error("Ratings to your site:", e.message || e)), 3000);
 }
 
+/**
+ * A project with no Linear link in its files uses the Linear project with the same name
+ * (or folder name), when exactly one has it. Nothing to write by hand; Unlink in Project
+ * settings turns this off for a project.
+ */
+async function autoLink(entry) {
+  if (!entry || !entry.path || isLinked(entry.linear) || (entry.linear && entry.linear.off)) return entry;
+  let hits = [];
+  try { hits = nameMatches(await listLinearProjects(), entry.name, path.basename(entry.path)); } catch { return entry; }
+  if (hits.length !== 1) return entry;
+  const h = hits[0];
+  return { ...entry, linear: { projectUuid: h.id, projectUrl: h.url, name: h.name, linkedFrom: "name" } };
+}
+
 async function ensureSnapshot() {
+  let snap;
   if (fs.existsSync(SNAPSHOT_FILE)) {
     // Read each project's Linear link fresh: the saved snapshot may predate it.
-    const snap = loadSnapshot();
-    if (snap && Array.isArray(snap.projects)) snap.projects = snap.projects.map(relink);
-    return snap;
+    snap = loadSnapshot();
+  } else {
+    const { data: config } = findForgeConfig();
+    snap = await buildSnapshot({ config });
+    writeSnapshot(snap, SNAPSHOT_FILE);
   }
-  const { data: config } = findForgeConfig();
-  const snap = await buildSnapshot({ config });
-  writeSnapshot(snap, SNAPSHOT_FILE);
+  if (snap && Array.isArray(snap.projects)) snap.projects = await Promise.all(snap.projects.map((e) => autoLink(relink(e))));
   return snap;
 }
 
@@ -687,6 +703,40 @@ export function createConsoleServer() {
         send(res, err.message === "too large" ? 413 : 400, { error: err.message === "too large" ? "That file is over 30 MB." : err.message || "Not saved." });
       } finally {
         if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+      }
+      return;
+    }
+
+    // Project settings: is each connection working and in step, for one project.
+    if (req.method === "GET" && url.pathname === "/api/console/project-status") {
+      if (!LOOPBACK) { send(res, 403, { error: "Only available when the Console runs on this computer." }); return; }
+      try {
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === url.searchParams.get("project"));
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        const fresh = url.searchParams.get("fresh") === "1";
+        if (fresh) { await listLinearProjects({ fresh: true }).catch(() => {}); liveCache.delete(entry.id); }
+        const again = fresh ? (await ensureSnapshot()).projects.find((p) => p.id === entry.id) || entry : entry;
+        send(res, 200, await projectStatus(again, { fresh, sharing: publicSettings(readSettings()) }));
+      } catch (err) {
+        send(res, 500, { error: err.message || "Couldn't check the project." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/project-link") {
+      const refused = localAction(req);
+      if (refused) { send(res, 403, { error: refused }); return; }
+      try {
+        const body = await readBody(req);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        const linear = setProjectLink(entry.path, { url: String(body.url || ""), name: String(body.name || ""), id: String(body.id || ""), off: body.off === true });
+        liveCache.delete(entry.id);
+        send(res, 200, { ok: true, linear });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not changed." });
       }
       return;
     }

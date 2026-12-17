@@ -199,6 +199,7 @@ function render() {
     window.ForgeLibrary.render(main, { data: S.lib, projectId: S.projectId });
     return;
   }
+  const pb = $("projbtn"); if (pb) pb.hidden = S.hosted || isGuide();
   // Security and Artifacts don't need the board, so they open at once on a project switch.
   if (!S.board && !["security", "artifacts"].includes(S.view)) { main.innerHTML = S.error ? '<div class="fc-banner bad">' + esc(S.error) + "</div>" : '<p class="fc-empty fc-loading">Loading ' + esc(projectName()) + "…</p>"; return; }
   const banner = (S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "") + (["security", "artifacts", "projects", "library"].includes(S.view) ? "" : sourceBanner());
@@ -243,7 +244,9 @@ function sourceBanner() {
       ' <button class="fc-btn small" data-act="refresh">Retry</button></div>';
   }
   if (boardSource() === "local") {
-    return '<div class="fc-banner fc-local-notes"><b>Local notes, not Linear.</b> ' + (S.hosted ? "" : "These lines come from memory/backlog.md. ") + "To see and move real cards, put this project's Linear address in memory/backlog.md (a line like Board: https://linear.app/your-team/project/name), then press Refresh.</div>";
+    if (S.hosted) return '<div class="fc-banner fc-local-notes"><b>Local notes, not Linear.</b> This project isn\'t linked to a Linear project yet. Link it from Project settings in the Console on your computer.</div>';
+    return '<div class="fc-banner fc-local-notes"><b>Local notes, not Linear.</b> Forge couldn\'t find a Linear project named ' + esc(projectName()) + ". Pick its Linear project and the Board switches over by itself. " +
+      '<button class="fc-btn small go" data-act="proj-open">Link to Linear</button></div>';
   }
   return "";
 }
@@ -641,6 +644,54 @@ async function loadHostedRatings() {
   if (S.view === "security") render();
 }
 // The Site sharing window. It says plainly whether sending works.
+/* ---------- Project settings: each connection for this project, with a light and a fix ---------- */
+const PROJ_ROWS = [["folder", "Folder on this computer"], ["github", "GitHub"], ["linear", "Linear board"], ["artifacts", "Artifacts on GitHub"], ["security", "Security sharing"]];
+async function projOpen(fresh) {
+  if (S.hosted || !S.projectId || isGuide()) { toast(S.hosted ? "Project settings live in the Console on your computer." : "Pick a project first."); return; }
+  S.projSheet = S.projectId;
+  if (!S.proj || S.proj.project !== S.projectId || fresh) projSheet(true);
+  try {
+    const r = await api("/api/console/project-status?project=" + encodeURIComponent(S.projectId) + (fresh ? "&fresh=1" : ""));
+    S.proj = { ...r, project: S.projectId };
+  } catch (e) { S.proj = { error: e.message, project: S.projectId }; }
+  if (S.projSheet === S.projectId) projSheet(false);
+}
+function projRow(k, label) {
+  const r = (S.proj && S.proj[k]) || { state: "off", text: "" };
+  let acts = "";
+  if (k === "github" && r.url) acts += '<a class="fc-btn small ghost" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open on GitHub</a>';
+  if (k === "github" && r.state !== "ok") acts += '<button class="fc-btn small" data-fo="connections">Connections</button>';
+  if (k === "linear") {
+    if (r.needsKey) acts += '<button class="fc-btn small go" data-fo="connections">Add Linear key</button>';
+    else {
+      const opts = (r.choices || []).map((c) => '<option value="' + esc(c.url) + '" data-id="' + esc(c.id) + '"' + (c.url === r.url ? " selected" : "") + ">" + esc(c.name) + "</option>").join("");
+      if (opts) acts += '<select id="fc-projlinear" aria-label="Linear project"><option value="">Pick a Linear project…</option>' + opts + '</select><button class="fc-btn small go" data-act="proj-link">Link</button>';
+      if (r.state === "ok") acts += '<button class="fc-btn small ghost" data-act="proj-unlink">Turn off</button>';
+      if (r.state === "off") acts += '<button class="fc-btn small" data-act="proj-auto">Turn on</button>';
+      if (r.url) acts += '<a class="fc-btn small ghost" href="' + esc(r.url) + '" target="_blank" rel="noopener">Open in Linear</a>';
+    }
+  }
+  if (k === "artifacts" && r.canSend) acts += '<button class="fc-btn small go" data-act="proj-send"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Sending…" : "Send to GitHub") + "</button>";
+  if (k === "security") acts += '<button class="fc-btn small" data-act="proj-sec">' + (r.state === "off" ? "Set up" : "Open") + "</button>";
+  return '<div class="fc-prow"><span class="fc-led ' + esc(r.state === "off" ? "off" : r.state) + '"></span><div class="fc-prow-t"><b>' + esc(label) + "</b><span>" + esc(r.text || "") + "</span>" +
+    (k === "folder" && r.path ? '<code>' + esc(r.path) + "</code>" : "") + "</div>" + (acts ? '<div class="fc-prow-a">' + acts + "</div>" : "") + "</div>";
+}
+function projSheet(loading) {
+  const P = S.proj && S.proj.project === S.projectId ? S.proj : null;
+  const body = loading || !P ? '<p class="fc-empty fc-loading">Checking ' + esc(projectName()) + "…</p>"
+    : P.error ? '<div class="fc-banner bad">' + esc(P.error) + "</div>"
+    : '<div class="fc-prows">' + PROJ_ROWS.map(([k, l]) => projRow(k, l)).join("") + "</div>" +
+      '<p class="fc-hint">Checked ' + esc(ago(P.checkedAt)) + ". Boards refresh by themselves every minute. Check again asks GitHub and Linear right now. <a href=\"#library\" data-act=\"lib-article\" data-v=\"how-artifacts-and-security-sync\">How syncing works</a></p>";
+  openSheet("<h3>" + esc(projectName()) + " settings</h3>" + '<div class="sub">What this project is connected to, and whether each part is in step.</div>' + body +
+    '<div class="actions"><span style="flex:1"></span><button class="fc-btn" data-act="close">Close</button><button class="fc-btn go" data-act="proj-check">Check again</button></div>');
+  $("sheet").classList.add("wide");
+}
+async function projLink(body, msg) {
+  try { await api("/api/console/project-link", { project: S.projectId, ...body }); toast(msg); }
+  catch (e) { toast(e.message); return; }
+  await loadBoard(true, true);
+  await projOpen(false);
+}
 function hrSheet() {
   const H = S.hr || {};
   S.hrSheet = true;
@@ -1082,6 +1133,13 @@ document.addEventListener("click", async (e) => {
   else if (a === "sec-view") { S.secView = t.dataset.k; try { localStorage.setItem("forge-console-sec-view", S.secView); } catch (e) {} render(); }
   else if (a === "sec-more") { S.secMore = true; render(); }
   else if (a === "hr-open") { if (S.hr) hrSheet(); }
+  else if (a === "proj-open") projOpen(false);
+  else if (a === "proj-check") projOpen(true);
+  else if (a === "proj-link") { const sel = $("projlinear"); const o = sel && sel.selectedOptions[0]; if (!o || !o.value) { toast("Pick a Linear project first."); return; } projLink({ url: o.value, id: o.dataset.id, name: o.textContent }, "Linked to " + o.textContent + ". Loading its cards…"); }
+  else if (a === "proj-unlink") projLink({ off: true }, "Linear turned off for this project.");
+  else if (a === "proj-auto") projLink({}, "Linear turned on. Finding its project…");
+  else if (a === "proj-send") { await artSend(); projOpen(false); }
+  else if (a === "proj-sec") { S.projSheet = ""; closeSheet(); location.hash = "#security"; setTimeout(() => { if (S.hr) hrSheet(); }, 600); }
   else if (a === "sec-pick") { S.secSel = t.dataset.id; S.secMsg = null; render(); }
   else if (a === "sec-sync") secSync();
   else if (a === "sec-rate") { if (S.sec && S.sec.canRate) secPost("/api/console/security/rate", { status: t.dataset.k }); }
