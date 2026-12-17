@@ -56,12 +56,24 @@ test("a .gitignore that hides all of .forge/ is narrowed to .forge/security/", a
   assert.ok(!git(remote, "ls-tree", "-r", "--name-only", "main").includes(".forge/security"));
 });
 
-test("sent to a branch: says the website shows it after the merge", async () => {
-  const { root } = repo();
+test("works when this computer's branch is behind GitHub, or on another branch", async () => {
+  const { root, remote } = repo();
+  // Someone else pushes to main, so this computer is behind (a plain push would be refused).
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "forge-art-other-"));
+  execFileSync("git", ["clone", "-q", remote, other]);
+  git(other, "config", "user.email", "o@example.com"); git(other, "config", "user.name", "O");
+  fs.writeFileSync(path.join(other, "new.txt"), "from elsewhere\n");
+  git(other, "add", "."); git(other, "commit", "-q", "-m", "elsewhere"); git(other, "push", "-q", "origin", "main");
   git(root, "checkout", "-q", "-b", "feature");
+  const headBefore = git(root, "rev-parse", "HEAD");
   const s = await sendArtifacts(root);
-  assert.equal(s.state, "branch");
-  assert.match(s.text, /feature/);
+  assert.equal(s.state, "sent", s.text);
+  const files = git(remote, "ls-tree", "-r", "--name-only", "main").split("\n");
+  assert.ok(files.includes("new.txt") && files.includes(".forge/artifacts/manifest.json"), "built on top of GitHub's main");
+  assert.equal(git(root, "rev-parse", "HEAD"), headBefore, "your own branch is left alone");
+  assert.equal(git(root, "rev-parse", "--abbrev-ref", "HEAD"), "feature");
+  // A second send has nothing to do.
+  assert.equal((await artifactsGitState(root)).state, "sent");
 });
 
 test("no git repo: blocked, not a crash", async () => {

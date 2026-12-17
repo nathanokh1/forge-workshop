@@ -2,6 +2,18 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.21 (2026-12-17)
+
+### In plain words
+
+- Fixed: Send to GitHub failed with "the push to GitHub failed" when your project folder was behind GitHub. Send now puts the artifacts straight onto GitHub's main branch, on top of whatever is there. It doesn't use or change the branch you're working on, and none of your other work goes with it.
+- New guide article with two pictures: how artifacts and security ratings each get to your website (Library, "How artifacts and security ratings get to your website").
+
+### Details
+
+- `sendArtifacts` fetches origin/<default>, builds the commit in a throwaway index (main's tree with `.forge/artifacts/` swapped in), pushes `<commit>:refs/heads/<default>`, and retries on a race. It refuses if anything outside `.forge/artifacts/` (other than a narrowed `.gitignore`) or anything in `.forge/security/` would be sent.
+- The bar compares the library with GitHub's main as last fetched.
+
 ## v0.1.20 (2026-12-17)
 
 ### In plain words
