@@ -86,6 +86,28 @@ export function projectRefs(linear = {}) {
   return out;
 }
 
+/** The first Linear project address in text, like https://linear.app/team/project/atelier-1a2b3c. */
+export function linearUrlIn(text) {
+  const m = /https:\/\/linear\.app\/[A-Za-z0-9_-]+\/project\/[A-Za-z0-9_%.-]+/.exec(String(text || ""));
+  return m ? m[0] : "";
+}
+
+/**
+ * Where a project says which Linear project it uses. Most Forge projects never wrote
+ * memory/ops/project.json "linear"; they name the board in memory/backlog.md or their
+ * agent instructions. The first Linear project address found wins.
+ */
+export const LINK_FILES = [path.join("memory", "backlog.md"), "CLAUDE.md", "AGENTS.md", path.join("memory", "ops", "OPS.md"), "README.md"];
+export function findLinearLink(projectRoot) {
+  for (const f of LINK_FILES) {
+    let text = "";
+    try { text = fs.readFileSync(path.join(projectRoot, f), "utf8"); } catch { continue; }
+    const url = linearUrlIn(text);
+    if (url) return { projectUrl: url, from: f.split(path.sep).join("/") };
+  }
+  return null;
+}
+
 /* ---------- talking to Linear ---------- */
 
 async function gql(key, query, variables, fetchImpl) {
@@ -117,6 +139,17 @@ const PROJECT_Q = `query($id: String!) {
     projectMilestones(first: 50) { nodes { id name sortOrder description } }
   }
 }`;
+const PROJECT_FIELDS = `id name url color description slugId
+    teams(first: 5) { nodes { id key } }
+    projectMilestones(first: 50) { nodes { id name sortOrder description } }`;
+// When the address holds no id Linear's project(id:) accepts, find it by its short
+// slug id or by name, the way the website does.
+const PROJECT_SEARCH_Q = `query($slug: String!, $name: String!) {
+  projects(first: 10, filter: { or: [{ slugId: { eq: $slug } }, { name: { eqIgnoreCase: $name } }] }) { nodes { ${PROJECT_FIELDS} } }
+}`;
+const PROJECT_LIST_Q = `query($after: String) {
+  projects(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ${PROJECT_FIELDS} } }
+}`;
 const TEAM_Q = `query($id: String!) {
   team(id: $id) {
     id key
@@ -146,14 +179,37 @@ function needKey(env) {
 /** Find the project, trying each id in turn. */
 async function findProject(key, linear, fetchImpl) {
   const refs = projectRefs(linear);
-  if (!refs.length) throw new LinearError("not-found", "This project isn't linked to a Linear project.");
+  if (!refs.length && !linear.name) throw new LinearError("not-found", "This project isn't linked to a Linear project.");
   for (const ref of refs) {
     let data;
     try { data = await gql(key, PROJECT_Q, { id: ref }, fetchImpl); }
     catch (e) { if (e.reason === "refused") continue; throw e; }
     if (data && data.project) return data.project;
   }
-  throw new LinearError("not-found", "Linear has no project matching " + refs.join(" or ") + ". Check linear.projectUuid in memory/ops/project.json.");
+  // An address like /project/forge-1f09f9a031ff ends in the slug id; /project/atelier
+  // is just a name. Search by both, plus the project's own name.
+  const slugs = refs.filter((r) => !isUuid(r)).map((r) => r.replace(/^.*-([0-9a-f]{8,})$/i, "$1"));
+  const names = [...new Set([linear.name, ...refs.filter((r) => !isUuid(r)).map((r) => r.replace(/-[0-9a-f]{8,}$/i, "").replace(/-/g, " "))].filter(Boolean).map(String))];
+  for (const name of names.length ? names : [""]) {
+    let data;
+    try { data = await gql(key, PROJECT_SEARCH_Q, { slug: slugs[0] || "-", name: name || "-" }, fetchImpl); }
+    catch (e) { if (e.reason === "refused") continue; throw e; }
+    const nodes = (data && data.projects && data.projects.nodes) || [];
+    const hit = nodes.find((n) => slugs.includes(n.slugId)) || nodes.find((n) => n.name.toLowerCase() === name.toLowerCase()) || nodes[0];
+    if (hit) return hit;
+  }
+  // Last try: list the workspace's projects and match here.
+  let after = null;
+  for (let page = 0; page < 5; page++) {
+    let data;
+    try { data = await gql(key, PROJECT_LIST_Q, { after }, fetchImpl); } catch (e) { if (e.reason === "refused") break; throw e; }
+    const nodes = (data && data.projects && data.projects.nodes) || [];
+    const hit = nodes.find((n) => slugs.includes(n.slugId)) || nodes.find((n) => names.some((nm) => nm.toLowerCase() === String(n.name).toLowerCase()));
+    if (hit) return hit;
+    if (!data.projects.pageInfo || !data.projects.pageInfo.hasNextPage) break;
+    after = data.projects.pageInfo.endCursor;
+  }
+  throw new LinearError("not-found", "Linear has no project matching " + refs.concat(names).join(" or ") + ". Check the Linear project link in memory/backlog.md.");
 }
 
 /** The whole board for one linked project, straight from Linear. */

@@ -2,6 +2,17 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.17 (2026-12-17)
+
+### In plain words
+
+- Fixed: the Board still showed "Local notes" for projects linked to Linear. Forge now finds the Linear link where your projects actually keep it, the Linear address in `memory/backlog.md` (or CLAUDE.md, AGENTS.md, README.md). It also finds a project whose address holds only its name, like `/project/atelier`.
+- Projects with no Linear address say how to add one.
+
+### Details
+
+- `lib/linear.mjs`: `findLinearLink` reads the first `https://linear.app/<team>/project/<slug>` from the project's files when `memory/ops/project.json` has no `linear`. When Linear doesn't take the address as an id, Forge searches by slug id or name, and as a last step lists the workspace's projects and matches them.
+
 ## v0.1.16 (2026-12-17)
 
 ### In plain words
