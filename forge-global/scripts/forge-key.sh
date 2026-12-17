@@ -7,6 +7,7 @@ case "$NAME" in
   ANTHROPIC_API_KEY) LABEL="Anthropic (Claude)" ;;
   CURSOR_API_KEY)    LABEL="Cursor" ;;
   BRAVE_API_KEY)     LABEL="Brave Search" ;;
+  LINEAR_API_KEY)    LABEL="Linear" ;;
   *) echo "Unknown key name: $NAME"; exit 2 ;;
 esac
 

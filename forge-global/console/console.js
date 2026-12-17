@@ -122,6 +122,8 @@ function route() {
     Object.assign(window.ForgeLibrary.state, { view: "glossary", q: "", article: "" });
     history.replaceState(history.state, "", "#library"); h = "library";
   }
+  S.artRecord = "";
+  if (h.startsWith("artifacts/")) { S.artRecord = decodeURIComponent(h.slice(10)); h = "artifacts"; }
   S.view = views().includes(h) ? h : S.projects.length || !S.welcome ? "overview" : "projects";
   render();
 }
@@ -151,11 +153,11 @@ async function selectProject(id) {
   S.board = null; paintTitle(); render();
   await loadBoard();
 }
-async function loadBoard(quiet) {
+async function loadBoard(quiet, fresh) {
   if (!S.projectId || S.loading) return;
   S.loading = true; if (!quiet) renderSync();
   try {
-    const board = await api("/api/console/board?project=" + encodeURIComponent(S.projectId));
+    const board = await api("/api/console/board?project=" + encodeURIComponent(S.projectId) + (fresh ? "&fresh=1" : ""));
     if (!mounted || board.project.id !== S.projectId) return;
     const contentChanged = JSON.stringify((S.board && S.board.content) || null) !== JSON.stringify(board.content || null);
     S.board = board; S.error = ""; S.loadedAt = Date.now();
@@ -168,9 +170,19 @@ async function loadBoard(quiet) {
 }
 
 /* ---------- render ---------- */
+// The Forge version this copy came from: the website loads console.js?v=<version>; the
+// Console on this computer shows it in the header. The footer repeats it on both copies.
+const SCRIPT_VERSION = ((/[?&]v=(\d+\.\d+\.\d+)/.exec((document.currentScript && document.currentScript.src) || "")) || [])[1] || "";
+function renderFooter() {
+  const head = document.getElementById("fo-version");
+  const v = SCRIPT_VERSION || (head && /^\d/.test(head.textContent.trim()) ? head.textContent.trim().replace(/^v/, "") : "");
+  let f = $("foot");
+  if (!f) { const main = $("main"); if (!main) return; f = document.createElement("p"); f.id = "fc-foot"; f.className = "fc-wrap fc-foot"; main.after(f); }
+  f.textContent = v ? "Forge Console v" + v : "Forge Console";
+}
 function render() {
   if (!mounted || S.dragging) return;
-  renderNav(); renderSync();
+  renderNav(); renderSync(); renderFooter();
   const main = $("main");
   if (S.view === "projects") { renderWelcome(main); return; }
   if (S.view === "library") {
@@ -179,7 +191,7 @@ function render() {
     return;
   }
   if (!S.board) { main.innerHTML = S.error ? '<div class="fc-banner bad">' + esc(S.error) + "</div>" : '<p class="fc-empty">Loading project…</p>'; return; }
-  const banner = S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "";
+  const banner = (S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "") + (["security", "artifacts", "projects", "library"].includes(S.view) ? "" : sourceBanner());
   if (S.view === "overview") renderOverview(main, banner);
   else if (S.view === "board") renderBoard(main, banner);
   else if (S.view === "flows") renderFlows(main);
@@ -198,10 +210,32 @@ function boardSource() {
   return src === "local" || src === "guide" ? src : "linear";
 }
 function boardLabel() {
-  return boardSource() === "guide" ? "Getting started" : boardSource() === "local" ? "Local board" : "Linear";
+  return boardSource() === "guide" ? "Getting started" : boardSource() === "local" ? "Local notes" : linearDown() ? "Linear unreachable" : "Linear";
 }
+/** Linear couldn't be reached: the cards shown are the last good copy (or none). */
+function linearDown() { return boardSource() === "linear" && !!(S.board && S.board.linearError); }
+/** Cards can't be moved or made: local notes, the Guide, or Linear is down. */
 function isLocalBoard() {
-  return boardSource() !== "linear";
+  return boardSource() !== "linear" || linearDown();
+}
+function clockTime(t) { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
+function linearWhen(t) {
+  const d = new Date(t); if (!t || isNaN(d)) return "";
+  return (new Date().toDateString() === d.toDateString() ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", ") + clockTime(t);
+}
+/** Says plainly where the cards come from whenever they aren't live Linear cards. */
+function sourceBanner() {
+  if (!S.board || isGuide()) return "";
+  if (linearDown()) {
+    const e = S.board.linearError, at = S.board.linearAt;
+    return '<div class="fc-banner bad fc-linear-down" role="alert"><b>Can\'t reach Linear. These are not your live cards.</b> ' + esc(e.message || "") +
+      " " + (at ? "Showing your last Linear copy, from " + esc(linearWhen(at)) + "." : "No Linear copy is saved on this computer yet, so the Board is empty.") +
+      ' <button class="fc-btn small" data-act="refresh">Retry</button></div>';
+  }
+  if (boardSource() === "local") {
+    return '<div class="fc-banner fc-local-notes"><b>Local notes, not Linear.</b> ' + (S.hosted ? "" : "These lines come from memory/backlog.md. ") + "Link this project to Linear to see and move real cards.</div>";
+  }
+  return "";
 }
 function isGuide() { return S.projectId === "forge-guide"; }
 async function loadLibrary() {
@@ -215,6 +249,8 @@ function renderSync() {
   let c = "", msg;
   const label = boardLabel();
   if (S.error) { c = "bad"; msg = label + " " + (S.loadedAt ? "· last data " + ago(S.loadedAt) : "· offline"); }
+  else if (linearDown()) { c = "bad"; msg = label + (S.board.linearAt ? " · copy from " + linearWhen(S.board.linearAt) : ""); }
+  else if (S.loadedAt && boardSource() === "linear" && S.board.linearAt) { c = "ok"; msg = "Updated from Linear at " + clockTime(S.board.linearAt); }
   else if (S.loadedAt) { c = "ok"; msg = label + " · " + ago(S.loadedAt); }
   else msg = label + " · connecting";
   $("sync").innerHTML = '<i class="fc-led ' + c + '"></i><span>' + esc(msg) + '</span><button class="fc-btn small ghost" data-act="refresh">Refresh</button>';
@@ -288,9 +324,9 @@ function renderBoard(main, banner) {
       '<div class="fc-drop" data-status="' + esc(s.id) + '">' + list.map((i) => pillHtml(i, short(phaseOf(i)))).join("") + "</div>" +
       (isLocalBoard() ? "" : '<button class="fc-add" data-act="new" data-status="' + esc(s.id) + '">+ New card</button>') + "</div>";
   }).join("");
-  const hint = isLocalBoard()
-    ? "Read-only local board from memory/backlog.md. Link Linear to move cards."
-    : "Drag a card to another column to change its status in Linear. Click a card to see or edit it.";
+  const hint = linearDown() ? "Read-only until Linear answers again."
+    : isLocalBoard() ? "Read-only local notes from memory/backlog.md. Link Linear to move cards."
+    : (B().linearAt ? "Updated from Linear at " + linearWhen(B().linearAt) + ". " : "") + "Drag a card to another column to change its status in Linear. Click a card to see or edit it.";
   main.innerHTML = banner + '<div class="fc-chips mb">' + chips + '</div><p class="fc-hint">' + esc(hint) + '</p><div class="fc-cols" id="fc-cols">' + cols + "</div>";
   destroySortables();
   if (isLocalBoard() || !window.Sortable) return;
@@ -311,7 +347,7 @@ async function moveIssue(i, stateId) {
   const st = B().statuses.find((s) => s.id === stateId); if (!st) return render();
   const from = { status: i.status, statusId: i.statusId, statusType: i.statusType };
   Object.assign(i, { status: st.name, statusId: st.id, statusType: st.type }); render();
-  try { await api("/api/console/issue", { id: i.uuid, stateId }); toast(i.id + " moved to " + statusLabel(st.name)); }
+  try { await api("/api/console/issue", { id: i.uuid, stateId }); toast(i.id + " moved to " + statusLabel(st.name)); loadBoard(true, true); }
   catch (e) { Object.assign(i, from); render(); toast("Didn't move: " + e.message); }
 }
 
@@ -479,15 +515,17 @@ function renderSecurity(main, banner) {
   const stats = '<div class="fc-telemetry">' + stat("Tracked", pad(entries.length)) + stat("High threat", pad(count("high")), "sec-high") +
     stat("Consider", pad(count("consider")), "sec-consider") + stat("Safe", pad(count("safe")), "sec-safe") + stat("Library synced", X.library.syncedAt ? ago(X.library.syncedAt) : "Never") + "</div>";
   const foot = '<p class="fc-sec-foot">The library holds the OWASP Top 10, the OWASP Top 10 for LLM apps and recent CISA Known Exploited Vulnerabilities. It syncs when the Console starts and again every 7 days, or when you press Sync library. New entries arrive unrated for your review. A rating turns green only when a passing audit backs it.</p>';
+  const synced = X.hosted && X.syncedAt ? '<p class="fc-hint">Ratings from your computer, synced ' + esc(ago(X.syncedAt)) + ". Read-only here; change them in the Console on your computer.</p>" : "";
+  const share = X.hosted ? "" : hostedRatingsPanel();
   const syncing = S.secSyncing || X.syncing;
   const last = X.lastSync && X.lastSync.errors && X.lastSync.errors.length ? '<span class="fc-smsg">' + X.lastSync.errors.map(esc).join(" ") + "</span>" : "";
   const sync = X.canSync ? '<div class="fc-row fc-ssync"><button class="fc-btn" data-act="sec-sync"' + (syncing ? " disabled" : "") + ">" + (syncing ? "Syncing…" : "Sync library") + "</button>" +
     '<span class="fc-sseen">' + (X.library.syncedAt ? "Last synced " + esc(ago(X.library.syncedAt)) : "Not synced yet") + "</span>" + last + "</div>" : "";
   if (!entries.length) {
-    main.innerHTML = banner + subs + err + stats + sync + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
+    main.innerHTML = banner + subs + err + synced + stats + sync + '<div class="fc-panel"><div class="fc-wh"><h3>Threat library</h3><span class="count">00</span></div>' +
       '<div class="fc-empty">' + (X.hosted
-        ? "The threat library and its ratings stay on the computer that runs Forge, so they don't show on the website. Open the Console on that computer to review and rate threats for " + esc(projectName()) + "."
-        : syncing ? "Syncing the threat library…" : "The threat library is empty on this computer. Press Sync library to fill it. Nothing is rated for " + esc(projectName()) + " yet.") + "</div></div>" + foot;
+        ? "Your ratings stay on the computer that runs Forge. To see them here, turn on \"Show my security ratings on my hosted Console\" in the Security tab on that computer."
+        : syncing ? "Syncing the threat library…" : "The threat library is empty on this computer. Press Sync library to fill it. Nothing is rated for " + esc(projectName()) + " yet.") + "</div></div>" + foot + share;
     return;
   }
   const type = S.secType || "all", q = (S.query.security || "").toLowerCase();
@@ -517,7 +555,7 @@ function renderSecurity(main, banner) {
       '<span class="bx" aria-hidden="true">' + (done.has(it.id) ? "[x]" : "[ ]") + "</span>" + esc(it.text) + "</button></li>").join("") + "</ul>" : "") +
     '<div class="fc-row"><button class="fc-btn" disabled title="Audits run once the security agents are set up.">Run audit</button><span class="fc-sseen">' + esc(seen) + "</span></div></aside>";
   main.innerHTML = banner + subs + err + stats + sync + controls +
-    '<div class="fc-sgrid"><section class="fc-panel fc-slist-wrap" aria-label="Threat library">' + (rows || '<p class="fc-empty">Nothing matches. Clear the search or pick another filter.</p>') + "</section>" + detail + "</div>" + foot;
+    '<div class="fc-sgrid"><section class="fc-panel fc-slist-wrap" aria-label="Threat library">' + (rows || '<p class="fc-empty">Nothing matches. Clear the search or pick another filter.</p>') + "</section>" + detail + "</div>" + foot + share;
   if (keepFocus) { const el = $("q-security"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
 }
 // Unrated and added in the last 14 days.
@@ -539,9 +577,50 @@ async function secPost(path, body) {
   } catch (e) { S.secMsg = { id: S.secSel, text: e.message }; }
   render();
 }
-async function loadArtifacts() {
+/* "Show my security ratings on my hosted Console": off unless the user turns it on. */
+async function loadHostedRatings() {
+  if (S.hosted || S.hrLoading) return;
+  S.hrLoading = true;
+  try { S.hr = await api("/api/console/hosted-ratings"); } catch { S.hr = { unavailable: true }; }
+  S.hrLoading = false;
+  if (S.view === "security") render();
+}
+function hostedRatingsPanel() {
+  if (!S.hr) { loadHostedRatings(); return ""; }
+  if (S.hr.unavailable) return "";
+  const H = S.hr;
+  const state = H.enabled
+    ? "On. Sending to " + esc(H.url) + (H.sentAt ? ", last sent " + esc(ago(H.sentAt)) : ", nothing sent yet") + "."
+    : "Off. Nothing leaves this computer.";
+  return '<div class="fc-panel fc-hr"><div class="fc-wh"><h3>Show my security ratings on my hosted Console</h3><span class="count">' + (H.enabled ? "ON" : "OFF") + "</span></div>" +
+    "<p>" + state + ' <a href="#library" data-act="lib-article" data-v="hosted-security-ratings">What gets sent?</a></p>' +
+    (H.error ? '<p class="fc-smsg" role="alert">' + esc(H.error) + "</p>" : "") +
+    '<div class="fc-row">' + (H.enabled
+      ? '<button class="fc-btn" data-act="hr-send">Send now</button><button class="fc-btn" data-act="hr-off">Turn off</button><button class="fc-btn ghost" data-act="hr-delete">Delete from my site</button>'
+      : '<button class="fc-btn" data-act="hr-setup">Set up</button>') + "</div></div>";
+}
+function hrSetupSheet() {
+  openSheet("<h3>Show my security ratings on my hosted Console</h3>" +
+    '<div class="desc">Forge will send each project\'s ratings and audit results to your own website over HTTPS, with a secret only your site knows. Your site keeps them in private storage and shows them only after you log in. Nothing goes to Forge or to any git repo. You can turn it off and delete the copy any time.</div>' +
+    field("hrUrl", "Your site's address") + '<input type="url" id="fc-hrUrl" placeholder="https://example.com" value="' + esc((S.hr && S.hr.url) || "") + '">' +
+    '<div class="actions"><button class="fc-btn" data-act="close">Cancel</button><button class="fc-btn go" data-act="hr-on">Turn on</button></div>');
+}
+function hrSecretSheet(secret) {
+  openSheet("<h3>Give this secret to your site</h3>" +
+    '<div class="sub">Shown once. Forge keeps its own copy on this computer.</div>' +
+    '<div class="desc" style="font-family:var(--mono);user-select:all">' + esc(secret) + "</div>" +
+    '<div class="desc">1. On your host (for Vercel: Project, Settings, Environment Variables), add FORGE_RATINGS_SECRET with this value, and connect a private Blob store.\n2. Redeploy the site.\n3. Come back and press Send now.</div>' +
+    '<div class="actions"><button class="fc-btn" data-act="copy" data-msg="Copied. Paste it into your site settings." data-text="' + esc(secret) + '">Copy secret</button><button class="fc-btn go" data-act="close">Done</button></div>');
+}
+async function hrAction(action, extra) {
+  try { const r = await api("/api/console/hosted-ratings", { action, ...extra }); S.hr = r; return r; }
+  catch (e) { toast(e.message); S.hr = null; return null; }
+  finally { if (S.view === "security") render(); }
+}
+
+async function loadArtifacts(force) {
   const id = S.projectId;
-  if (!id || S.artLoading === id) return;
+  if (!id || (S.artLoading === id && !force)) return;
   S.artLoading = id;
   let art;
   try { art = await api("/api/console/artifacts?project=" + encodeURIComponent(id)); }
@@ -551,33 +630,174 @@ async function loadArtifacts() {
   S.art = { ...art, project: id };
   if (S.view === "artifacts") render();
 }
+
+/* Artifacts: a grid of preview boxes, a large view, and a record page per item (#artifacts/<id>). */
+const ART_FILTERS = [["all", "All"], ["mockup", "Mockups"], ["doc", "Docs"], ["whiteboard", "Whiteboards"], ["slides", "Slides"], ["report", "Reports"], ["page", "Pages"]];
+const artExt = (p) => { const m = /\.([^./]+)$/.exec(String(p || "")); return m ? m[1].toLowerCase() : ""; };
+const IMG_EXT = ["png", "jpg", "jpeg", "webp", "svg"], TEXT_EXT = ["md", "txt", "json"];
+function artUrl(rel, download) {
+  return "/api/console/artifacts/file?project=" + encodeURIComponent(S.projectId) + "&path=" + encodeURIComponent(rel) + (download ? "&download=1" : "");
+}
+function artDate(d) {
+  const t = Date.parse(String(d || "") + "T12:00:00");
+  return isNaN(t) ? String(d || "") : new Date(t).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+}
+function artCat(e) { const c = (S.art && S.art.categories && S.art.categories[e.category]) || null; return ((c && c.label) || e.category).replace(/s$/, ""); }
+// Text files are fetched once and kept, for excerpts and the record page.
+function artText(e) {
+  S.artText = S.artText || {};
+  const key = S.projectId + "/" + e.file;
+  if (key in S.artText) return S.artText[key];
+  S.artText[key] = null;
+  fetch(artUrl(e.file), { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).catch(() => "").then((t) => {
+    S.artText[key] = t || "";
+    if (S.view === "artifacts") render();
+  });
+  return null;
+}
+function csvRows(text, n) {
+  return String(text).split(/\r?\n/).filter(Boolean).slice(0, n).map((l) => l.split(",").slice(0, 6));
+}
+// What fills the top of a box (size "thumb"), the large view ("big") or the record page ("full").
+function artView(e, size) {
+  const x = artExt(e.file);
+  if (!e.present && !e.preview) return '<div class="fc-art-ph"><b>' + esc(x.toUpperCase()) + "</b><span>" + (S.hosted ? (e.private ? "Private: only on your computer" : "Open it in the Console on your computer") : e.private ? "Private: not on this computer" : "File is missing") + "</span></div>";
+  const big = size !== "thumb";
+  if (IMG_EXT.includes(x) && e.present) return '<img src="' + esc(artUrl(e.file)) + '" alt="' + esc(e.title) + '" loading="lazy">';
+  if (e.preview && !(big && e.present && ["pdf", "html", "md", "txt", "csv"].includes(x))) return '<img src="' + esc(artUrl(e.preview)) + '" alt="' + esc(e.title) + ' preview" loading="lazy">';
+  if (x === "pdf") return '<iframe title="' + esc(e.title) + '" src="' + esc(artUrl(e.file)) + (big ? "" : "#page=1&toolbar=0&navpanes=0&view=FitH") + '" loading="lazy" tabindex="-1"></iframe>';
+  if (x === "html") return '<iframe title="' + esc(e.title) + '" sandbox src="' + esc(artUrl(e.file)) + '" loading="lazy" tabindex="-1"></iframe>';
+  if (TEXT_EXT.includes(x) || x === "csv") {
+    const t = artText(e);
+    if (t === null) return '<div class="fc-art-ph"><span>Loading…</span></div>';
+    if (x === "csv") return '<table class="fc-art-sheet">' + csvRows(t, big ? 200 : 6).map((r, i) => "<tr>" + r.map((c) => (i ? "<td>" : "<th>") + esc(c) + (i ? "</td>" : "</th>")).join("") + "</tr>").join("") + "</table>";
+    if (x === "md" && big) return '<div class="fc-article fc-art-doc">' + window.ForgeLibrary.md(t.replace(/^# /gm, "## ")) + "</div>";
+    return '<div class="fc-art-text">' + esc(t.slice(0, big ? 20000 : 420)) + "</div>";
+  }
+  return '<div class="fc-art-ph"><b>' + esc(x.toUpperCase()) + "</b><span>No preview picture yet</span></div>";
+}
+// Every format the item lists: a download when that file is saved, Save as PDF where the
+// browser can print it, otherwise a plain note that it hasn't been exported yet.
+function artExports(e) {
+  const files = [e.file, e.source_file].filter(Boolean);
+  return (e.exports || []).map((f) => {
+    const rel = files.find((p) => artExt(p) === f || (f === "jpg" && artExt(p) === "jpeg"));
+    if (rel && e.present) return '<a class="fc-art-x" href="' + esc(artUrl(rel, true)) + '" download>' + esc(f.toUpperCase()) + "<small>Download</small></a>";
+    if (f === "pdf" && e.present && (IMG_EXT.concat(TEXT_EXT, ["html", "csv"])).includes(artExt(e.file))) return '<button class="fc-art-x" data-act="art-print" data-id="' + esc(e.id) + '">PDF<small>Save as PDF</small></button>';
+    return '<span class="fc-art-x off" title="Ask your agent to export it as ' + esc(f.toUpperCase()) + '">' + esc(f.toUpperCase()) + "<small>Not exported yet</small></span>";
+  }).join("");
+}
+function artMenu(e) {
+  return '<details class="fc-art-menu"><summary class="fc-btn small ghost">Export ▾</summary><div class="fc-art-pop">' + artExports(e) + "</div></details>";
+}
+function artManifest(e) {
+  const keys = ["category", "default", "exports", "file", "source_file", "preview", "source", "project", "tags", "description", "private", "lfs", "added"];
+  return '<dl class="fc-art-dl">' + keys.filter((k) => e[k] !== undefined).map((k) => "<dt>" + esc(k) + "</dt><dd>" + esc(Array.isArray(e[k]) ? "[" + e[k].join(", ") + "]" : String(e[k])) + "</dd>").join("") + "</dl>";
+}
+function artReaders() {
+  const r = (S.art && S.art.readers) || [];
+  return '<div class="fc-chips">' + (r.length ? r : ["Any agent that reads .forge/artifacts/"]).map((n) => '<span class="fc-tag ty">' + esc(n) + "</span>").join("") + "</div>";
+}
+function artDrop() {
+  const A = S.art || {};
+  if (S.hosted || !A.canEdit) return '<div class="fc-art-drop off"><div><b>Add files from the Console on your computer.</b><span>This copy shows the library read-only.</span></div></div>';
+  const cats = Object.entries(A.categories || {});
+  return '<div class="fc-art-drop" id="fc-artdrop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' +
+    '<div><b>' + (S.artBusy ? esc(S.artBusy) : "Drop files here") + "</b><span>PNG, PDF, Markdown, HTML, PPTX, XLSX and more. Saves to " + esc(projectName()) + "'s .forge/artifacts/.</span></div>" +
+    '<label class="fc-art-cat">Save as <select id="fc-artcat"><option value="">Auto</option>' + cats.map(([k, c]) => '<option value="' + esc(k) + '">' + esc(c.label.replace(/s$/, "")) + "</option>").join("") + "</select></label>" +
+    '<button class="fc-btn" data-act="art-choose">Choose files</button><input type="file" id="fc-artfile" multiple hidden></div>';
+}
+function artSide(e) {
+  if (!e) return '<aside class="fc-panel fc-art-side"><div class="fc-art-k">Manifest entry</div><p class="fc-hint">Pick a box to see its manifest entry.</p></aside>';
+  const edit = !S.hosted && S.art && S.art.canEdit;
+  return '<aside class="fc-panel fc-art-side"><div class="fc-art-k">Manifest entry</div><h3 class="fc-art-h">' + esc(e.title) + "</h3>" + artManifest(e) +
+    (e.warnings && e.warnings.length ? '<p class="fc-art-warn">' + e.warnings.map(esc).join("<br>") + "</p>" : "") +
+    '<div class="fc-art-k">Read by</div>' + artReaders() +
+    '<div class="fc-art-acts"><a class="fc-btn go" href="#artifacts/' + esc(e.id) + '">Open</a>' +
+    (edit ? '<button class="fc-btn" data-act="art-private" data-id="' + esc(e.id) + '" data-v="' + (e.private ? "0" : "1") + '">' + (e.private ? "Make public" : "Mark private") + "</button>" : "") + "</div></aside>";
+}
+function artBox(e) {
+  const also = (e.exports || []).filter((f) => f !== e.default);
+  return '<article class="fc-art-box' + (S.artSel === e.id ? " on" : "") + '" data-act="art-pick" data-id="' + esc(e.id) + '" tabindex="0" aria-label="' + esc(e.title) + '">' +
+    '<div class="fc-art-thumb">' + artView(e, "thumb") + "</div>" +
+    '<div class="fc-art-meta"><div class="fc-art-t"><span>' + esc(e.title) + "</span>" + (e.private ? '<span class="fc-tag bad">Private</span>' : "") + "</div>" +
+    '<small>' + esc(artCat(e)) + " · " + esc(e.source) + " · " + esc(artDate(e.added)) + "</small>" +
+    '<div class="fc-art-foot"><span class="fc-art-fmt"><b>' + esc(String(e.default).toUpperCase()) + "</b>" + (also.length ? "also " + esc(also.join(", ").toUpperCase()) : "only format") + "</span>" + artMenu(e) + "</div></div></article>";
+}
+function artRecord(main, banner, e) {
+  main.innerHTML = banner + '<div class="fc-art-record"><a class="fc-btn small ghost" href="#artifacts">← All artifacts</a>' +
+    '<header><h2>' + esc(e.title) + (e.private ? ' <span class="fc-tag bad">Private</span>' : "") + '</h2><small>' + esc(artCat(e)) + " · " + esc(e.source) + " · added " + esc(artDate(e.added)) + "</small>" +
+    (e.description ? "<p>" + esc(e.description) + "</p>" : "") + "</header>" +
+    '<div class="fc-art-recgrid"><div class="fc-panel fc-art-full">' + artView(e, "full") + "</div>" +
+    '<aside class="fc-panel fc-art-side"><div class="fc-art-k">Export</div><div class="fc-art-xs">' + artExports(e) + "</div>" +
+    '<div class="fc-art-k">Read by</div>' + artReaders() + '<div class="fc-art-k">Manifest entry</div>' + artManifest(e) +
+    (e.warnings && e.warnings.length ? '<p class="fc-art-warn">' + e.warnings.map(esc).join("<br>") + "</p>" : "") + "</aside></div></div>";
+}
+function artSheet(e) {
+  openSheet('<div class="fc-art-big">' + artView(e, "big") + "</div><h3>" + esc(e.title) + '</h3><div class="sub">' + esc(artCat(e)) + " · " + esc(e.source) + " · " + esc(artDate(e.added)) + "</div>" +
+    (e.description ? '<div class="desc">' + esc(e.description) + "</div>" : "") +
+    '<div class="actions">' + artMenu(e) + '<span style="flex:1"></span><button class="fc-btn" data-act="close">Close</button><a class="fc-btn go" href="#artifacts/' + esc(e.id) + '" data-act="close">Open record</a></div>');
+  $("sheet").classList.add("wide");
+}
 function renderArtifacts(main, banner) {
   const A = S.art && S.art.project === S.projectId ? S.art : null;
   if (!A) loadArtifacts();
-  const items = (A && A.items) || [], cats = (A && A.categories) || {};
-  const hint = '<p class="fc-hint">Mockups, docs, whiteboards, slides and reports for ' + esc(projectName()) + ', kept in the project\'s own repo at .forge/artifacts/ so any agent can read them.</p>';
+  const items = (A && A.items) || [];
+  if (A && S.artRecord) {
+    const e = items.find((x) => x.id === S.artRecord);
+    if (e) return artRecord(main, banner, e);
+  }
   const errs = A && A.errors && A.errors.length ? '<div class="fc-banner bad">' + A.errors.map(esc).join("<br>") + "</div>" : "";
-  const row = (e) => {
-    const also = (e.exports || []).filter((f) => f !== e.default);
-    return '<div class="fc-art"><div class="fc-art-main"><span class="t">' + esc(e.title) + "</span>" + (e.private ? '<span class="fc-tag bad">Private</span>' : "") +
-      '<small>' + esc(((cats[e.category] && cats[e.category].label) || e.category).replace(/s$/, "")) + " · " + esc(e.source) + (e.description ? " · " + esc(e.description) : "") + "</small>" +
-      (e.warnings && e.warnings.length ? '<small class="warn">' + e.warnings.map(esc).join(" ") + "</small>" : "") + "</div>" +
-      '<span class="fc-art-fmt"><b>' + esc(String(e.default).toUpperCase()) + "</b>" + (also.length ? "also " + esc(also.join(", ").toUpperCase()) : "only format") + "</span></div>";
-  };
-  const body = !A ? '<div class="fc-empty">Loading artifacts…</div>'
-    : items.length ? items.map(row).join("")
-    : '<div class="fc-empty">' + (A.found ? "The manifest has no items yet." : "No artifacts saved yet for this project. Ask your agent in Claude Code or Cursor to save a mockup, doc or plan to this project's artifacts; Forge's artifacts rule tells it where and how.") +
-      (A.folder ? "<br><small>Looked in " + esc(A.folder) + (A.found ? "" : ", which has no manifest.json") + ".</small>" : "") + "</div>";
-  main.innerHTML = banner + '<div class="fc-panel"><div class="fc-wh"><h3>Artifacts</h3><span class="count">' + pad(items.length) + "</span></div>" + hint + errs + body + "</div>";
+  const where = '<p class="fc-hint">Saved to ' + esc(projectName()) + "/.forge/artifacts/ · readable by " + esc(((A && A.readers) || []).join(", ") || "any agent in the project") + "</p>";
+  if (!A) { main.innerHTML = banner + '<div class="fc-empty">Loading artifacts…</div>'; return; }
+  if (!items.length) {
+    main.innerHTML = banner + errs + '<div class="fc-panel fc-art-empty"><h3>No artifacts yet for ' + esc(projectName()) + "</h3><p>Mockups, docs, whiteboards, slides and reports live here, in the project's own repo, so every agent can read them. Drop a file below, or ask your agent in Claude Code or Cursor to save one here.</p>" +
+      artDrop() + (A.folder ? '<p class="fc-hint">Looked in ' + esc(A.folder) + (A.found ? "" : ", which has no manifest.json yet") + ".</p>" : "") + "</div>";
+    return;
+  }
+  const cat = S.artCat || "all";
+  const shown = items.filter((e) => cat === "all" || e.category === cat);
+  const used = new Set(items.map((e) => e.category));
+  const chips = ART_FILTERS.filter(([k]) => k === "all" || k !== "page" || used.has("page")).map(([k, l]) => {
+    const n = k === "all" ? items.length : items.filter((e) => e.category === k).length;
+    return '<button class="fc-chip' + (cat === k ? " on" : "") + '" data-act="art-cat" data-k="' + k + '">' + esc(l) + (k === "all" ? " " + pad(n) : n ? " " + n : "") + "</button>";
+  }).join("");
+  const sel = items.find((e) => e.id === S.artSel) || null;
+  main.innerHTML = banner + errs + '<div class="fc-art-layout"><div class="fc-art-mainc">' + where + artDrop() + '<div class="fc-chips mb">' + chips + "</div>" +
+    (shown.length ? '<div class="fc-art-grid">' + shown.map(artBox).join("") + "</div>" : '<div class="fc-empty">Nothing in this group yet.</div>') +
+    "</div>" + artSide(sel) + "</div>";
+}
+function fileB64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => reject(new Error("Could not read " + file.name));
+    r.readAsDataURL(file);
+  });
+}
+async function artUpload(files) {
+  if (!files || !files.length) return;
+  if (!S.projectId) { toast("Pick a project first. Files save to the open project."); return; }
+  const category = ($("artcat") && $("artcat").value) || "";
+  let saved = 0;
+  for (const f of files) {
+    if (f.size > 30 * 1024 * 1024) { toast(f.name + " is over 30 MB."); continue; }
+    S.artBusy = "Saving " + f.name + "…"; render();
+    try { await api("/api/console/artifacts/upload", { project: S.projectId, name: f.name, category, data: await fileB64(f) }); saved++; }
+    catch (e) { toast(f.name + ": " + e.message); }
+  }
+  S.artBusy = "";
+  if (saved) toast("Saved " + saved + " file" + (saved > 1 ? "s" : "") + " to " + projectName());
+  await loadArtifacts(true);
 }
 async function sendChange(target, summary) {
   if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }
-  try { const r = await api("/api/console/change", { project: S.projectId, target, summary }); toast("Sent as " + (r.id || "a Linear card")); loadBoard(true); return true; }
+  try { const r = await api("/api/console/change", { project: S.projectId, target, summary }); toast("Sent as " + (r.id || "a Linear card")); loadBoard(true, true); return true; }
   catch (e) { toast("Not sent: " + e.message); return false; }
 }
 
 /* ---------- sheets ---------- */
-function openSheet(html) { $("sheet").innerHTML = html; $("scrim").classList.add("on"); const f = $("sheet").querySelector("input,textarea,select"); if (f) f.focus(); }
+function openSheet(html) { $("sheet").classList.remove("wide"); $("sheet").innerHTML = html; $("scrim").classList.add("on"); const f = $("sheet").querySelector("input,textarea,select"); if (f) f.focus(); }
 function closeSheet() { const s = $("scrim"); if (s) s.classList.remove("on"); }
 const opt = (value, label, cur) => '<option value="' + esc(value) + '"' + (value === cur ? " selected" : "") + ">" + esc(label) + "</option>";
 const field = (id, label) => '<label class="f fc-label" for="fc-' + id + '">' + esc(label) + "</label>";
@@ -599,7 +819,7 @@ async function saveIssueSheet(uuid) {
   if (stateId !== i.statusId) input.stateId = stateId;
   if (ms !== (i.milestoneId || "")) input.milestoneId = ms || null;
   closeSheet(); if (Object.keys(input).length === 1) return;
-  try { await api("/api/console/issue", input); toast("Saved " + i.id); loadBoard(true); } catch (e) { toast("Not saved: " + e.message); }
+  try { await api("/api/console/issue", input); toast("Saved " + i.id); loadBoard(true, true); } catch (e) { toast("Not saved: " + e.message); }
 }
 function newSheet(stateId) {
   if (isLocalBoard()) { toast("Local board is read-only."); return; }
@@ -621,7 +841,7 @@ async function createCard() {
   if ($("nMs").value) input.milestoneId = $("nMs").value;
   const d = $("nDesc").value.trim(); if (d) input.description = d;
   closeSheet();
-  try { const r = await api("/api/console/issue", input); toast("Created " + (r.id || "card")); loadBoard(true); } catch (e) { toast("Not created: " + e.message); }
+  try { const r = await api("/api/console/issue", input); toast("Created " + (r.id || "card")); loadBoard(true, true); } catch (e) { toast("Not created: " + e.message); }
 }
 function suggestSheet(target) {
   openSheet('<h3>Suggest change</h3><div class="sub">' + esc(target) + "</div>" +
@@ -736,9 +956,31 @@ document.addEventListener("click", async (e) => {
   else if (a === "add-project") { if (!S.adding) addProject(t.dataset.path); }
   else if (a === "pick") { location.hash = "#overview"; selectProject(t.dataset.id); }
   else if (a === "open-cursor") { try { await api("/api/console/open", { projectId: t.dataset.id }); toast("Opening in Cursor"); } catch (err) { toast(err.message); } }
-  else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
-  else if (a === "refresh") { toast(isLocalBoard() ? "Refreshing local board" : "Refreshing from Linear"); loadBoard(); }
+  else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast(t.dataset.msg || "Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
+  else if (a === "refresh") { toast(boardSource() === "local" ? "Refreshing local notes" : "Asking Linear"); loadBoard(false, true); }
   else if (a === "theme") setTheme(theme() === "dark" ? "light" : "dark");
+  else if (a === "hr-setup") hrSetupSheet();
+  else if (a === "hr-on") { const u = $("hrUrl").value.trim(); if (!u) return $("hrUrl").focus(); const r = await hrAction("on", { url: u }); if (r && r.secret) hrSecretSheet(r.secret); }
+  else if (a === "hr-off") { await hrAction("off"); toast("Turned off. Nothing more will be sent."); }
+  else if (a === "hr-send") { toast("Sending to your site"); const r = await hrAction("send"); if (r && !r.error) toast("Sent to your site"); }
+  else if (a === "hr-delete") { if (confirm("Delete the ratings copy on your site and turn this off?")) { const r = await hrAction("delete"); if (r) toast("Deleted from your site and turned off"); } }
+  else if (a === "art-cat") { S.artCat = t.dataset.k; render(); }
+  else if (a === "art-pick") {
+    if (e.target.closest("details, a, button")) return;
+    S.artSel = t.dataset.id; render();
+    const it = S.art && S.art.items.find((x) => x.id === t.dataset.id); if (it) artSheet(it);
+  }
+  else if (a === "art-choose") { const f = $("artfile"); if (f) f.click(); }
+  else if (a === "art-print") { closeSheet(); location.hash = "#artifacts/" + encodeURIComponent(t.dataset.id); setTimeout(() => {
+    document.documentElement.classList.add("fc-art-print");
+    window.addEventListener("afterprint", () => document.documentElement.classList.remove("fc-art-print"), { once: true });
+    window.print();
+  }, 400); }
+  else if (a === "art-private") {
+    try { await api("/api/console/artifacts/private", { project: S.projectId, id: t.dataset.id, private: t.dataset.v === "1" }); toast(t.dataset.v === "1" ? "Marked private: kept out of git" : "Public again"); }
+    catch (err) { toast(err.message); }
+    loadArtifacts(true);
+  }
   else if (a === "sec-sub") { S.secSub = t.dataset.k; render(); }
   else if (a === "sec-type") { S.secType = t.dataset.k; render(); }
   else if (a === "sec-pick") { S.secSel = t.dataset.id; S.secMsg = null; render(); }
@@ -749,6 +991,7 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("keydown", (e) => {
   if (!mounted) return;
   if (e.key === "Escape") closeSheet();
+  if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.act === "art-pick") e.target.click();
   if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.act === "lib-article") { e.target.click(); }
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
     e.preventDefault(); window.ForgeLibrary.state.article = "";
@@ -761,7 +1004,21 @@ document.addEventListener("input", (e) => {
   if (mounted && el && el.id === "fc-libq") { Object.assign(window.ForgeLibrary.state, { q: el.value, article: "" }); render(); return; }
   if (mounted && el && el.dataset && el.dataset.tab && el.type === "search") { S.query[el.dataset.tab] = el.value.trim(); render(); }
 });
-document.addEventListener("change", (e) => { if (mounted && e.target && e.target.id === "fc-project") selectProject(e.target.value); });
+document.addEventListener("change", (e) => {
+  if (!mounted || !e.target) return;
+  if (e.target.id === "fc-project") selectProject(e.target.value);
+  if (e.target.id === "fc-artfile") { artUpload([...e.target.files]); e.target.value = ""; }
+});
+// Drag files onto the Artifacts drop zone.
+for (const type of ["dragover", "dragleave", "drop"]) {
+  document.addEventListener(type, (e) => {
+    if (!mounted || S.view !== "artifacts") return;
+    const zone = e.target && e.target.closest && e.target.closest("#fc-artdrop");
+    if (type === "dragover" && e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files")) e.preventDefault();
+    if (zone) zone.classList.toggle("over", type === "dragover");
+    if (type === "drop") { e.preventDefault(); if (zone && e.dataTransfer) artUpload([...e.dataTransfer.files]); }
+  });
+}
 
 function mount() {
   if (mounted || !$("main")) return;
@@ -779,6 +1036,7 @@ function unmount() {
   mounted = false;
   clearInterval(clockTimer); clearInterval(pollTimer);
   destroySortables();
+  const f = $("foot"); if (f) f.remove();
 }
 window.ForgeConsole = { mount, unmount };
 })();

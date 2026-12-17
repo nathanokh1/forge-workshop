@@ -32,7 +32,7 @@ The Console is static files (`index.html`, `console.css`, `console.js`) plus a g
 3. Put the site behind your host's auth (or your own login). Do not leave a public URL that shows your project board.
 4. Set `forgeConsole.url` in `~/.forge/config.json` to that HTTPS URL so `forge-open` uses it.
 
-Card moves and "Suggest change" need a live server with `LINEAR_API_KEY` (and for non-local binds, `FORGE_CONSOLE_TOKEN`). A pure static publish is view-only. Forge does not provide hosting, accounts, or passwords for other people.
+The local Board reads Linear live when `LINEAR_API_KEY` is set (Connections, Keys). Card moves and "Suggest change" need a live server with `LINEAR_API_KEY` (and for non-local binds, `FORGE_CONSOLE_TOKEN`). A pure static publish is view-only. Forge does not provide hosting, accounts, or passwords for other people.
 
 ## Level 3 — Phone access without hosting
 

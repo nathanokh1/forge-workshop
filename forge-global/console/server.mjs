@@ -2,7 +2,8 @@
  * Forge Console. Local by default.
  * Listens on 127.0.0.1 only, unless FORGE_CONSOLE_HOST is set.
  * A non-loopback host refuses to start unless FORGE_CONSOLE_TOKEN is set.
- * LINEAR_API_KEY is read from the environment when a card is moved. It is never written to disk.
+ * LINEAR_API_KEY is read (environment, then where Forge's key setup saved it) each time the
+ * Board asks Linear. It is never written to disk. See lib/linear.mjs.
  *
  * Structure notes for later (out of scope now):
  * - PWA: serve /manifest.webmanifest + icons beside these static files
@@ -26,9 +27,13 @@ import { applyUpdate, releaseStatus } from "../bin/forge-release.mjs";
 import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
-import { CATEGORIES, readArtifacts } from "./lib/artifacts.mjs";
+import os from "os";
+import { ARTIFACT_TYPES, CATEGORIES, FORMATS, addArtifact, artifactFile, artifactReaders, guessCategory, readArtifacts, setPrivate } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
 import { syncDue, syncLibrary } from "./lib/security-sync.mjs";
+import { LinearError, createChange, createIssue, isLinked, isUuid, updateIssue } from "./lib/linear.mjs";
+import { linearOrStale, loadContent } from "./lib/snapshot.mjs";
+import { deleteFromSite, publicSettings, pushRatings, readSettings, turnOff, turnOn } from "./lib/hosted-ratings.mjs";
 
 // Paused (from the tray or the Console): no update checks and no automatic library sync.
 // Kept in a file beside config.json so it survives a restart.
@@ -54,6 +59,7 @@ function runSecuritySync() {
 function syncIfDue() {
   try {
     if (isPaused()) return;
+    if (readSettings().enabled) setTimeout(() => sendRatingsNow().catch((e) => console.error("Ratings to your site:", e.message || e)), 10000);
     if (syncDue(libraryPath(findForgeConfig().path))) runSecuritySync().catch((e) => console.error("Library sync:", e.message || e));
   } catch (e) {
     console.error("Library sync:", e.message || e);
@@ -92,13 +98,13 @@ function send(res, code, body, type = "application/json; charset=utf-8") {
   res.end(payload);
 }
 
-function readBody(req) {
+function readBody(req, limit = 8000) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on("data", (chunk) => {
       size += chunk.length;
-      if (size > 8000) {
+      if (size > limit) {
         reject(new Error("too large"));
         req.destroy();
         return;
@@ -177,10 +183,56 @@ function boardPayload(entry) {
     issues: entry.issues || [],
     canceled: entry.canceled ?? null,
     linearAt: entry.linearAt || null,
+    stale: !!entry.stale,
+    linearError: entry.linearError || null,
     content: entry.content,
     contentNote: entry.contentNote || "",
     repo: null,
   };
+}
+
+/*
+ * Boards linked to Linear are read live: on open, on project switch, and on the page's
+ * 60-second refresh. A 20-second memory keeps several tabs from asking Linear at once;
+ * fresh=1 (Refresh, after a move) skips it. snapshot.json is only the offline copy.
+ */
+const liveCache = new Map();
+async function liveBoard(entry, fresh) {
+  const hit = liveCache.get(entry.id);
+  if (!fresh && hit && Date.now() - hit.at < 20000) return hit.board;
+  const board = await linearOrStale(entry);
+  liveCache.set(entry.id, { at: Date.now(), board });
+  return board;
+}
+async function boardFor(entry, fresh) {
+  if (!isLinked(entry.linear)) return boardPayload(entry);
+  const board = await liveBoard(entry, fresh);
+  // console.json can change while the Console runs; read it each time too.
+  const { content, contentNote } = entry.path ? loadContent(entry.path) : { content: entry.content, contentNote: entry.contentNote };
+  // The page knows projects by their Console id; keep Linear's own id beside it.
+  const project = { ...(board.project || {}), id: entry.id, linearId: (board.project && board.project.id) || "" };
+  return boardPayload({ ...entry, ...board, project, content, contentNote });
+}
+async function entryForIssue(uuid) {
+  const snap = await ensureSnapshot();
+  for (const p of snap.projects || []) {
+    const hit = liveCache.get(p.id);
+    if (hit && (hit.board.issues || []).some((i) => i.uuid === uuid)) return p;
+  }
+  return null;
+}
+
+/* Opt-in copy of ratings to the user's own site (lib/hosted-ratings.mjs). Off by default. */
+let pushTimer = null;
+async function sendRatingsNow() {
+  if (!readSettings().enabled) return { sent: false, reason: "off" };
+  const snap = await ensureSnapshot();
+  return pushRatings({ projects: snap.projects || [], library: readLibrary(libraryPath(findForgeConfig().path)) });
+}
+function scheduleRatingsPush() {
+  if (!readSettings().enabled) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => sendRatingsNow().catch((e) => console.error("Ratings to your site:", e.message || e)), 3000);
 }
 
 async function ensureSnapshot() {
@@ -191,69 +243,48 @@ async function ensureSnapshot() {
   return snap;
 }
 
+/** Move, edit or create a card in Linear, then forget the cached board so it re-reads. */
 async function moveIssue(payload) {
-  const key = process.env.LINEAR_API_KEY;
-  if (!key) {
-    return { code: 503, body: { error: "LINEAR_API_KEY is not set on this console. The card was not saved." } };
-  }
-  const snap = loadSnapshot();
-  if (!snap) return { code: 404, body: { error: "No snapshot." } };
-
-  let entry = null;
-  for (const project of snap.projects || []) {
-    const issue = (project.issues || []).find((item) => item.uuid === payload.id || item.uuid === payload.uuid);
-    if (issue) {
-      entry = project;
-      break;
+  const snap = await ensureSnapshot();
+  try {
+    const uuid = payload.id || payload.uuid;
+    if (uuid) {
+      if (!isUuid(uuid)) return { code: 403, body: { error: "These cards aren't from Linear, so they can't be moved here." } };
+      await updateIssue(uuid, payload);
+      const entry = await entryForIssue(uuid);
+      if (entry) liveCache.delete(entry.id); else liveCache.clear();
+      return { code: 200, body: { ok: true } };
     }
+    const entry = (snap.projects || []).find((p) => p.id === payload.project);
+    if (!entry || !isLinked(entry.linear)) return { code: 400, body: { error: "This project isn't linked to Linear, so new cards can't be made here." } };
+    if (!String(payload.title || "").trim()) return { code: 400, body: { error: "Give the card a title." } };
+    const board = await liveBoard(entry, false);
+    if (board.linearError) return { code: 503, body: { error: board.linearError.message } };
+    const id = await createIssue(board, payload);
+    liveCache.delete(entry.id);
+    return { code: 200, body: { ok: true, id } };
+  } catch (err) {
+    if (err instanceof LinearError) return { code: err.reason === "no-key" ? 503 : 502, body: { error: err.message } };
+    throw err;
   }
-  if (entry?.boardSource === "local") {
-    return { code: 403, body: { error: "Local board is read-only." } };
-  }
+}
 
-  const stateId = payload.stateId || payload.state;
-  if (!stateId || typeof stateId !== "string") {
-    return { code: 400, body: { error: "Missing status." } };
+async function sendChange(payload) {
+  const snap = await ensureSnapshot();
+  const entry = (snap.projects || []).find((p) => p.id === payload.project);
+  if (!entry || !isLinked(entry.linear)) return { code: 400, body: { error: "This project isn't linked to Linear. Change cards need Linear." } };
+  const summary = String(payload.summary || "").trim().slice(0, 4000), target = String(payload.target || "").trim().slice(0, 120);
+  if (!summary) return { code: 400, body: { error: "Say what should change." } };
+  try {
+    const board = await liveBoard(entry, false);
+    if (board.linearError) return { code: 503, body: { error: board.linearError.message } };
+    const id = await createChange(board, target, summary);
+    liveCache.delete(entry.id);
+    return { code: 200, body: { ok: true, id } };
+  } catch (err) {
+    if (err instanceof LinearError) return { code: err.reason === "no-key" ? 503 : 502, body: { error: err.message } };
+    throw err;
   }
-  const uuid = payload.id || payload.uuid;
-  if (!/^[0-9a-f-]{36}$/i.test(uuid || "")) {
-    return { code: 400, body: { error: "Missing issue id." } };
-  }
-
-  const query = `mutation($id: String!, $input: IssueUpdateInput!) {
-    issueUpdate(id: $id, input: $input) { success }
-  }`;
-  const input = {};
-  if (/^[0-9a-f-]{36}$/i.test(stateId)) input.stateId = stateId;
-  if (payload.title) input.title = String(payload.title).slice(0, 250);
-  if (Object.prototype.hasOwnProperty.call(payload, "milestoneId")) {
-    input.projectMilestoneId = payload.milestoneId || null;
-  }
-  if (Array.isArray(payload.labelIds)) input.labelIds = payload.labelIds;
-
-  const res = await fetch("https://api.linear.app/graphql", {
-    method: "POST",
-    headers: { Authorization: key, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, variables: { id: uuid, input } }),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.errors || !json.data?.issueUpdate?.success) {
-    return { code: 502, body: { error: "Linear did not accept the move." } };
-  }
-
-  for (const project of snap.projects || []) {
-    const issue = (project.issues || []).find((item) => item.uuid === uuid);
-    if (!issue) continue;
-    const st = (project.statuses || []).find((s) => s.id === stateId || s.name === stateId);
-    if (st) {
-      issue.status = st.name;
-      issue.statusId = st.id;
-      issue.statusType = st.type;
-    }
-    if (payload.title) issue.title = String(payload.title).slice(0, 250);
-  }
-  writeSnapshot(snap, SNAPSHOT_FILE);
-  return { code: 200, body: { ok: true } };
 }
 
 function loginPage() {
@@ -506,7 +537,7 @@ export function createConsoleServer() {
           send(res, 400, { error: "Pick a project." });
           return;
         }
-        send(res, 200, boardPayload(entry));
+        send(res, 200, await boardFor(entry, url.searchParams.get("fresh") === "1"));
       } catch (err) {
         send(res, 502, { error: err.message || "Board did not load." });
       }
@@ -528,6 +559,29 @@ export function createConsoleServer() {
         send(res, 200, { library, ratings, statuses: STATUSES, canRate: LOOPBACK && id !== GUIDE_ID, canSync: LOOPBACK, syncing: !!syncRunning, lastSync });
       } catch (err) {
         send(res, 502, { error: err.message || "Security did not load." });
+      }
+      return;
+    }
+
+    if (url.pathname === "/api/console/hosted-ratings") {
+      if (!LOOPBACK) { send(res, 403, { error: "Only available when the Console runs on this computer." }); return; }
+      if (req.method === "GET") { send(res, 200, publicSettings(readSettings())); return; }
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const body = await readBody(req);
+        if (body.action === "on") {
+          const s = turnOn(body.url);
+          // The secret is shown once, so the user can give it to their site.
+          send(res, 200, { ...publicSettings(s), secret: s.secret });
+        } else if (body.action === "off") send(res, 200, publicSettings(turnOff()));
+        else if (body.action === "send") {
+          const r = await sendRatingsNow();
+          send(res, r.sent ? 200 : r.reason === "off" ? 409 : 502, { ...publicSettings(readSettings()), ...(r.sent ? {} : { error: r.reason === "off" ? "The setting is off." : r.error }) });
+        } else if (body.action === "delete") { await deleteFromSite(); send(res, 200, publicSettings(readSettings())); }
+        else send(res, 400, { error: "Unknown action." });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not changed." });
       }
       return;
     }
@@ -557,6 +611,7 @@ export function createConsoleServer() {
         const rating = url.pathname.endsWith("/rate")
           ? setRating(entry.path, library, { id, status: String(body.status || ""), auditId: String(body.audit || "") })
           : setRoadmap(entry.path, library, { id, item: String(body.item || ""), done: body.done === true });
+        scheduleRatingsPush();
         send(res, 200, { ok: true, rating });
       } catch (err) {
         send(res, err instanceof SecurityError ? 409 : 400, { error: err.message || "Bad request." });
@@ -574,9 +629,71 @@ export function createConsoleServer() {
         if (!entry) { send(res, 400, { error: "Pick a project." }); return; }
         // The folder it read, so an empty tab says where it looked. Only on this computer.
         const where = LOOPBACK && entry.path ? { folder: path.join(entry.path, ".forge", "artifacts") } : {};
-        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES, ...where });
+        send(res, 200, { ...(entry.path ? readArtifacts(entry.path) : empty), categories: CATEGORIES, readers: artifactReaders(entry.path), canEdit: LOOPBACK && !!entry.path, ...where });
       } catch (err) {
         send(res, 502, { error: err.message || "Artifacts did not load." });
+      }
+      return;
+    }
+
+    // One file the manifest lists. HTML and SVG run sandboxed so a saved page can't act as the Console.
+    if (req.method === "GET" && url.pathname === "/api/console/artifacts/file") {
+      const snap = await ensureSnapshot();
+      const entry = (snap.projects || []).find((p) => p.id === url.searchParams.get("project"));
+      const hit = entry && entry.path ? artifactFile(entry.path, url.searchParams.get("path") || "") : null;
+      if (!hit) { send(res, 404, { error: "Not found." }); return; }
+      const headers = {
+        "Content-Type": ARTIFACT_TYPES[hit.ext] || "application/octet-stream",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (hit.ext === "html" || hit.ext === "svg") headers["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https:; font-src https: data:";
+      if (url.searchParams.get("download") === "1") headers["Content-Disposition"] = 'attachment; filename="' + path.basename(hit.abs).replace(/["\\\r\n]/g, "") + '"';
+      res.writeHead(200, headers);
+      fs.createReadStream(hit.abs).pipe(res);
+      return;
+    }
+
+    // Drop a file in the Artifacts tab: it is saved to the open project's .forge/artifacts/.
+    if (req.method === "POST" && url.pathname === "/api/console/artifacts/upload") {
+      const refused = localAction(req);
+      if (refused) { send(res, 403, { error: refused }); return; }
+      let tmp = "";
+      try {
+        const body = await readBody(req, 40 * 1024 * 1024);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project to save it to." }); return; }
+        const name = path.basename(String(body.name || "")).replace(/[^\w. -]/g, "_").replace(/^\.+/, "");
+        const x = path.extname(name).slice(1).toLowerCase();
+        if (!name || !FORMATS.concat("jpeg").includes(x)) { send(res, 400, { error: "That kind of file can't go in the library. Use " + FORMATS.join(", ").toUpperCase() + "." }); return; }
+        const data = Buffer.from(String(body.data || ""), "base64");
+        if (!data.length) { send(res, 400, { error: "The file is empty." }); return; }
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), "forge-artifact-"));
+        const src = path.join(tmp, name);
+        fs.writeFileSync(src, data);
+        const category = CATEGORIES[body.category] ? body.category : guessCategory(name);
+        const item = addArtifact(entry.path, { srcPath: src, title: String(body.title || "").trim() || name.replace(/\.[^.]+$/, ""), category, source: "console-upload", project: entry.id, private: body.private === true });
+        send(res, 200, { ok: true, item });
+      } catch (err) {
+        send(res, err.message === "too large" ? 413 : 400, { error: err.message === "too large" ? "That file is over 30 MB." : err.message || "Not saved." });
+      } finally {
+        if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/console/artifacts/private") {
+      const refused = localAction(req);
+      if (refused) { send(res, 403, { error: refused }); return; }
+      try {
+        const body = await readBody(req);
+        const snap = await ensureSnapshot();
+        const entry = (snap.projects || []).find((p) => p.id === body.project);
+        if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
+        send(res, 200, { ok: true, item: setPrivate(entry.path, String(body.id || ""), body.private === true) });
+      } catch (err) {
+        send(res, 400, { error: err.message || "Not changed." });
       }
       return;
     }
@@ -597,7 +714,14 @@ export function createConsoleServer() {
     }
 
     if (req.method === "POST" && url.pathname === "/api/console/change") {
-      send(res, 503, { error: "Change cards need Linear. Local board is read-only." });
+      const blocked = localAction(req);
+      if (blocked) { send(res, 403, { error: blocked }); return; }
+      try {
+        const result = await sendChange(await readBody(req));
+        send(res, result.code, result.body);
+      } catch (err) {
+        send(res, 400, { error: err.message || "Bad request." });
+      }
       return;
     }
 

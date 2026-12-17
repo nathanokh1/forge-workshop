@@ -20,7 +20,7 @@ The Desk reads live ops files. The Console reads published snapshots. It does no
 ## Rooms
 
 - **Overview** — milestones, what's in progress, what's next.
-- **Board** — this project's board: Linear when it is on, otherwise `memory/backlog.md`. Moving a card updates the issue. No second set of statuses. See `42-forge-linear.mdc`.
+- **Board** — this project's board. A Linear-linked project reads Linear live (on open, on project switch, every minute, and on Refresh) and shows "Updated from Linear at ...". If Linear can't be reached it shows a red "Can't reach Linear" banner with the reason and the last good Linear copy, never `memory/backlog.md`. Only projects with no Linear link show `memory/backlog.md`, labeled "Local notes, not Linear." with LOC- numbers. Moving a card writes to Linear, then re-reads. The server needs `LINEAR_API_KEY` (a Linear personal API key, added in Connections under Keys). See `42-forge-linear.mdc`.
 - **Flows** — Mermaid diagrams from `docs/console/console.json`. How it works and which part talks to which.
 - **Project tabs** (features, glossary and the like) — from `docs/console/console.json`. Keep that file current when the project changes.
 - **Changes** — edits suggested from the Console, as cards labeled Change.
