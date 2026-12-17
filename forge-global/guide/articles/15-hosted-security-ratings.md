@@ -26,7 +26,7 @@ Forge sends a fresh copy when the Console starts, a few seconds after you change
 
 ## Turning it on
 
-1. Open the **Security** tab in the Console on your computer and press **Set up** under *Show my security ratings on my hosted Console*.
+1. Open the **Security** tab in the Console on your computer, press **Site sharing** at the top right, then press **Set up**.
 2. Type your site's address and press **Turn on**. Forge shows a secret once.
 3. On your host, add that secret as `FORGE_RATINGS_SECRET`, connect a private Blob store, and redeploy.
 4. Press **Send now**.
@@ -38,3 +38,7 @@ Forge sends a fresh copy when the Console starts, a few seconds after you change
 - To make the secret useless, remove `FORGE_RATINGS_SECRET` from your host. Turning the setting on again makes a new secret.
 
 The setting and its secret are kept in your computer's app settings folder (on Windows `%APPDATA%\Forge`), not in any project or in the Forge folder.
+
+## Is it working?
+
+The **Site sharing** button shows a green light when your site took the last send. Press it to see when that was, or the reason a send failed.

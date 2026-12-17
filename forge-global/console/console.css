@@ -617,3 +617,74 @@ a.fc-btn { text-decoration: none; display: inline-block; color: var(--text); }
 .fc-hr p a { color: var(--accent); }
 .fc-hr .fc-row { gap: 8px; flex-wrap: wrap; }
 .fc-foot { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); padding-top: 18px; padding-bottom: 24px; }
+
+/* ---- Security: top bar, groups, list and card views ---- */
+.fc-stop { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.fc-hrbtn { display: inline-flex; align-items: center; gap: 8px; }
+.fc-led.warn { background: var(--consider); box-shadow: 0 0 0 3px color-mix(in srgb, var(--consider) 22%, transparent); }
+.fc-led.off { background: transparent; border: 1px solid var(--line2); }
+.fc-chip .n { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-left: 2px; }
+.fc-chip.on .n { color: var(--accent); }
+.fc-stat-btn { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.fc-stat-btn:hover { border-color: var(--line2); }
+.fc-stat-btn.on { border-color: var(--accent); background: var(--accent-soft); }
+.fc-seg { display: inline-flex; border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; margin-left: auto; }
+.fc-segb { background: transparent; border: 0; color: var(--muted); font: inherit; font-size: 12px; padding: 7px 12px; cursor: pointer; }
+.fc-segb + .fc-segb { border-left: 1px solid var(--line2); }
+.fc-segb:hover { color: var(--text); background: var(--panel2); }
+.fc-segb.on { color: var(--text); background: var(--accent-soft); }
+.fc-slist-wrap.cards { padding: 12px; }
+.fc-scards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.fc-scard { display: flex; flex-direction: column; gap: 6px; text-align: left; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.fc-scard .h { display: flex; align-items: center; gap: 8px; }
+.fc-scard b { font-weight: 500; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.fc-scard small { color: var(--muted); font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fc-scard .src { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-top: auto; }
+.fc-scard:hover { border-color: var(--line2); }
+.fc-scard.on { border-color: var(--accent); background: var(--accent-soft); }
+.fc-smore { display: flex; justify-content: center; padding: 14px; border-top: 1px solid var(--line); }
+.fc-slist-wrap.cards .fc-smore { border-top: 0; padding-bottom: 2px; }
+.fc-hrstate { margin: 14px 0 6px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r); font-size: 14px; }
+.fc-hrstate.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.fc-hrstate.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.fc-hrstate.warn { border-color: color-mix(in srgb, var(--consider) 55%, transparent); background: color-mix(in srgb, var(--consider) 10%, transparent); }
+.fc-sheet .fc-hint { margin: 8px 0 0; }
+
+/* ---- Hover effects and motion. Everything clickable lifts a little and lights up;
+   pages, windows and lists ease in. All of it is off for people who ask for less motion. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .fc-btn, .fc-chip, .fc-pill, .fc-card, .fc-term, .fc-threat, .fc-scard, .fc-stat-btn, .fc-srate, .fc-segb,
+  .fc-art-box, .fc-art-x, .fc-add, .fc-jump a, .fc-res, .fc-letter, .fc-themebtn, .fc-tabs a, .fc-linkbtn, .fc-scheck {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+  .fc-btn:hover:not(:disabled), .fc-chip:hover, .fc-pill:hover, .fc-card:hover, .fc-term:hover, .fc-scard:hover,
+  .fc-stat-btn:hover, .fc-srate:hover:not(:disabled), .fc-art-box:hover, .fc-add:hover, .fc-jump a:hover, .fc-res[data-act]:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .fc-btn:active:not(:disabled), .fc-chip:active, .fc-pill:active, .fc-scard:active, .fc-stat-btn:active, .fc-srate:active:not(:disabled), .fc-segb:active { transform: translateY(0) scale(0.97); box-shadow: none; }
+  .fc-btn.go:hover:not(:disabled) { box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+  .fc-threat:hover { transform: translateX(3px); }
+  .fc-threat.on { transform: none; }
+  .fc-linkbtn:hover { transform: translateX(2px); }
+  .fc-tabs a { position: relative; }
+  .fc-tabs a::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -2px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 0.22s ease; opacity: 0.55; }
+  .fc-tabs a:hover::after { transform: scaleX(1); }
+  .fc-tabs a.on::after { display: none; }
+  .fc-tabs a:hover i { color: var(--accent); }
+  .fc-enter { animation: fc-enter 0.28s ease-out; }
+  .fc-scrim.on { animation: fc-fade 0.18s ease-out; }
+  .fc-scrim.on .fc-sheet { animation: fc-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  .fc-toast.on { animation: fc-rise 0.22s ease-out; }
+  .fc-enter .fc-scard, .fc-enter .fc-threat, .fc-enter .fc-cards > *, .fc-enter .fc-art-grid > * { animation: fc-enter 0.3s ease-out backwards; }
+  .fc-enter .fc-scard:nth-child(2), .fc-enter .fc-threat:nth-child(2) { animation-delay: 0.03s; }
+  .fc-enter .fc-scard:nth-child(3), .fc-enter .fc-threat:nth-child(3) { animation-delay: 0.06s; }
+  .fc-enter .fc-scard:nth-child(4), .fc-enter .fc-threat:nth-child(4) { animation-delay: 0.09s; }
+  .fc-enter .fc-scard:nth-child(n+5), .fc-enter .fc-threat:nth-child(n+5) { animation-delay: 0.12s; }
+  .fc-loading { animation: fc-breathe 1.2s ease-in-out infinite; }
+}
+@keyframes fc-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fc-pop { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes fc-rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes fc-breathe { 50% { opacity: 0.45; } }

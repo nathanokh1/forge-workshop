@@ -2,6 +2,22 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.19 (2026-12-17)
+
+### In plain words
+
+- Fixed: picking another project could leave the page stuck on Loading. Switching projects now always loads the new one, and the page fades in so the change is easy to see.
+- Security: the threat library opens on one group (Web apps, AI apps, Exploited now) instead of one long list. Press All to see everything; long groups show 30 at first with a Show all button.
+- Security: switch between a List and a Cards view. Press High threat, Consider or Safe to see only those.
+- Security: Site sharing moved to a button at the top of the tab. It opens a window that says plainly whether sending to your site works.
+- Buttons, tabs, chips and cards lift and light up on hover. Windows, toasts and lists ease in. All motion is off for people who ask their computer for less motion.
+
+### Details
+
+- `console.js`: `renderSync` handles no board; `loadBoard` numbers each load so a switch is never ignored. Security and Artifacts render without waiting for the board.
+- `console.js`: `SEC_CATS`, `secCat`, the `sec-cat`, `sec-view`, `sec-status`, `sec-more` and `hr-open` actions, and `hrSheet` in place of the bottom panel. A failed send keeps the saved state and shows its reason.
+- `console.css`: Security top bar, card grid and segmented toggle; hover and motion rules inside `prefers-reduced-motion: no-preference`.
+
 ## v0.1.18 (2026-12-17)
 
 ### In plain words
