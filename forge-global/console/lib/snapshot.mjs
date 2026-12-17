@@ -96,6 +96,8 @@ function safeResolve(p) {
  */
 export function linkFor(projectPath, entry = {}, pj = null, name = "") {
   if (!pj) pj = readJson(path.join(projectPath, "memory", "ops", "project.json"), {}) || {};
+  // Turned off on purpose (Project settings, Unlink): don't look anywhere else.
+  if (pj.linear && pj.linear.off === true) return { off: true };
   let linear = isLinked(pj.linear) ? pj.linear : isLinked(entry.linear) ? entry.linear : null;
   if (!linear) {
     const link = findLinearLink(projectPath) || (/linear\.app\/[^/]+\/project\//.test(String(entry.url || "")) ? { projectUrl: entry.url, from: "config" } : null);
@@ -118,6 +120,7 @@ export function relink(entry) {
   }
   // Only the project's own files count here, not the link the old snapshot saved.
   const linear = linkFor(entry.path, {}, null, entry.name);
+  if (linear.off) return { ...entry, linear };
   if (!isLinked(linear)) return isLinked(entry.linear) ? entry : { ...entry, linear: {} };
   return { ...entry, linear, url: entry.url && !/linear\.app/.test(entry.url) ? entry.url : linear.projectUrl || entry.url || "" };
 }

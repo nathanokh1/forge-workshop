@@ -316,3 +316,30 @@ export function saveLastGood(projectId, board, dir = cacheDir()) {
 export function readLastGood(projectId, dir = cacheDir()) {
   try { const b = JSON.parse(fs.readFileSync(cacheFile(projectId, dir), "utf8")); return b && Array.isArray(b.issues) ? b : null; } catch { return null; }
 }
+
+/* ---------- finding a project's Linear project by name ---------- */
+
+let projectListCache = { at: 0, key: "", list: null };
+/** Every Linear project the key can see, cached for five minutes. [] without a key. */
+export async function listLinearProjects({ env = process.env, fetchImpl = globalThis.fetch, fresh = false } = {}) {
+  const { key } = linearKey(env);
+  if (!key) return [];
+  if (!fresh && projectListCache.list && projectListCache.key === key && Date.now() - projectListCache.at < 300000) return projectListCache.list;
+  const list = [];
+  let after = null;
+  for (let page = 0; page < 5; page++) {
+    const data = await gql(key, PROJECT_LIST_Q, { after }, fetchImpl);
+    for (const n of (data && data.projects && data.projects.nodes) || []) list.push({ id: n.id, name: n.name, url: n.url, slugId: n.slugId });
+    if (!data.projects.pageInfo || !data.projects.pageInfo.hasNextPage) break;
+    after = data.projects.pageInfo.endCursor;
+  }
+  projectListCache = { at: Date.now(), key, list };
+  return list;
+}
+
+const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Linear projects whose name matches the Forge project's name or folder name. */
+export function nameMatches(list, ...names) {
+  const want = names.map(norm).filter(Boolean);
+  return (list || []).filter((p) => want.includes(norm(p.name)));
+}
