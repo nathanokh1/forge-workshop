@@ -233,7 +233,7 @@ function sourceBanner() {
       ' <button class="fc-btn small" data-act="refresh">Retry</button></div>';
   }
   if (boardSource() === "local") {
-    return '<div class="fc-banner fc-local-notes"><b>Local notes, not Linear.</b> ' + (S.hosted ? "" : "These lines come from memory/backlog.md. ") + "Link this project to Linear to see and move real cards.</div>";
+    return '<div class="fc-banner fc-local-notes"><b>Local notes, not Linear.</b> ' + (S.hosted ? "" : "These lines come from memory/backlog.md. ") + "To see and move real cards, put this project's Linear address in memory/backlog.md (a line like Board: https://linear.app/your-team/project/name), then press Refresh.</div>";
   }
   return "";
 }

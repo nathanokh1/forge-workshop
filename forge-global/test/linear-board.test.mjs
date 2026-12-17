@@ -44,6 +44,17 @@ function fakeLinear(key) {
         return send({ data: { project: { id: P_UUID, name: "Forge", url: "https://linear.app/x/project/forge-1f09f9a031ff", color: "#c49e44", description: "", slugId: "1f09f9a031ff",
           teams: { nodes: [{ id: TEAM, key: "NOK" }] }, projectMilestones: { nodes: [{ id: "55555555-5555-4555-8555-555555555555", name: "M1", sortOrder: 1, description: "" }] } } } });
       }
+      if (/projects\(first: 100/.test(query)) {
+        const all = [{ id: P_UUID, name: "Forge", slugId: "1f09f9a031ff" }, { id: "77777777-7777-4777-8777-777777777777", name: "Atelier", slugId: "a1b2c3d4e5f6" }];
+        return send({ data: { projects: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: all.map((p) => ({ ...p, url: "", color: "", description: "", teams: { nodes: [{ id: TEAM, key: "NOK" }] }, projectMilestones: { nodes: [] } })) } } });
+      }
+      if (/projects\(first/.test(query)) {
+        if (fake.noFilter) return send({ errors: [{ message: "Field \"slugId\" is not defined by type ProjectFilter" }] });
+        // Real Linear: search by slug id or by name.
+        const all = [{ id: P_UUID, name: "Forge", slugId: "1f09f9a031ff" }, { id: "77777777-7777-4777-8777-777777777777", name: "Atelier", slugId: "a1b2c3d4e5f6" }];
+        const hits = all.filter((p) => p.slugId === variables.slug || p.name.toLowerCase() === String(variables.name).toLowerCase());
+        return send({ data: { projects: { nodes: hits.map((p) => ({ ...p, url: "https://linear.app/x/project/" + p.slugId, color: "", description: "", teams: { nodes: [{ id: TEAM, key: "NOK" }] }, projectMilestones: { nodes: [] } })) } } });
+      }
       if (/team\(id:/.test(query)) return send({ data: { team: { id: TEAM, key: "NOK", states: { nodes: states }, labels: { nodes: [{ id: "66666666-6666-4666-8666-666666666666", name: "Change", color: "" }] } } } });
       if (/issues\(first/.test(query)) return send({ data: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: issues.map((i) => ({
         id: i.id, identifier: i.identifier, title: i.title, url: "https://linear.app/x/issue/" + i.identifier, updatedAt: "2026-12-16T00:00:00Z", description: "", priorityLabel: "No priority",
@@ -53,7 +64,8 @@ function fakeLinear(key) {
       send({ errors: [{ message: "unknown query" }] });
     });
   });
-  return { server, issues, calls };
+  const fake = { server, issues, calls, noFilter: false };
+  return fake;
 }
 
 function makeProject(base, name, linear) {
@@ -181,6 +193,38 @@ test("with no key or a refused key, the Board says so and shows the last Linear 
     assert.equal(b.linearError.reason, "auth");
     assert.equal(b.issues.length, 3);
   } finally { c.child.kill(); fake.server.close(); }
+});
+
+test("projects that only name their Linear board in backlog.md still read Linear", { skip: process.platform === "win32" }, async () => {
+  const fake = fakeLinear("lin_api_test");
+  await new Promise((r) => fake.server.listen(0, "127.0.0.1", r));
+  const { base, env } = setup("lin_api_test");
+  // How real Forge projects say it: no "linear" in project.json, just a line in the backlog.
+  const atelier = makeProject(base, "Atelier", null);
+  fs.writeFileSync(path.join(atelier, "memory", "backlog.md"), "# Backlog\n\n- Workspace: nathanokh\n- Team: Portfolio (NOK)\n- Project: Atelier\n- Board: https://linear.app/nathanokh/project/atelier\n");
+  const forge2 = makeProject(base, "forge2", null);
+  fs.writeFileSync(path.join(forge2, "memory", "backlog.md"), "# Backlog\n\nThe board is Linear: [Forge project](https://linear.app/nathanokh/project/forge-1f09f9a031ff) (team NOK).\n");
+  const cfg = JSON.parse(fs.readFileSync(env.FORGE_CONFIG, "utf8"));
+  cfg.projects.push({ id: "atelier", name: "Atelier", path: atelier }, { id: "forge2", name: "forge2", path: forge2 });
+  fs.writeFileSync(env.FORGE_CONFIG, JSON.stringify(cfg));
+  env.FORGE_LINEAR_API = `http://127.0.0.1:${fake.server.address().port}/graphql`;
+  for (const k of ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"]) delete env[k];
+  const c = await startConsole(env);
+  try {
+    const a = await c.get("/api/console/board?project=atelier");
+    assert.equal(a.boardSource, "linear", JSON.stringify(a.linearError));
+    assert.equal(a.linearError, null);
+    assert.equal(a.project.linearId, "77777777-7777-4777-8777-777777777777");
+    assert.ok(!a.issues.some((i) => /^LOC-/.test(i.id)));
+    fake.noFilter = true;
+    const again = await c.get("/api/console/board?project=atelier&fresh=1");
+    assert.equal(again.linearError, null, "found by listing projects when the search filter is refused");
+    const f = await c.get("/api/console/board?project=forge2&fresh=1");
+    assert.equal(f.boardSource, "linear", JSON.stringify(f.linearError));
+    assert.equal(f.project.linearId, P_UUID);
+  } finally {
+    c.child.kill(); fake.server.close();
+  }
 });
 
 test("the Board screen has the honest banners", () => {

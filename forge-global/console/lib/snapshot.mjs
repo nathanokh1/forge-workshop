@@ -15,7 +15,7 @@ import os from "os";
 import path from "path";
 import { createHash } from "crypto";
 import { fileURLToPath } from "url";
-import { fetchBoard, isLinked, readLastGood, saveLastGood } from "./linear.mjs";
+import { fetchBoard, findLinearLink, isLinked, readLastGood, saveLastGood } from "./linear.mjs";
 
 const LOCAL_STATUSES = [
   { id: "local-backlog", name: "Backlog", type: "backlog", color: "#6e6e78" },
@@ -102,13 +102,21 @@ export function discoverProjects(config = {}, env = process.env) {
     const name = entry.name || pj.name || path.basename(projectPath);
     const id = entry.id || pj.linear?.projectId || slugId(name, projectPath);
     if (found.has(projectPath)) return;
+    // The link from project.json; else from the Console's project list; else the first
+    // Linear project address in the project's backlog or agent instructions.
+    let linear = isLinked(pj.linear) ? pj.linear : isLinked(entry.linear) ? entry.linear : null;
+    if (!linear) {
+      const link = findLinearLink(projectPath) || (/linear\.app\/[^/]+\/project\//.test(String(entry.url || "")) ? { projectUrl: entry.url, from: "config" } : null);
+      linear = link ? { projectUrl: link.projectUrl, linkedFrom: link.from } : {};
+    }
+    if (isLinked(linear)) linear = { ...linear, name: linear.name || String(name) };
     found.set(projectPath, {
       id: String(id),
       name: String(name),
       path: projectPath,
-      linear: pj.linear || {},
+      linear,
       color: entry.color || "",
-      url: pj.linear?.projectUrl || entry.url || "",
+      url: linear.projectUrl || entry.url || "",
     });
   };
 
