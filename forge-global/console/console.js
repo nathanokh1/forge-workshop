@@ -151,11 +151,11 @@ async function selectProject(id) {
   S.board = null; paintTitle(); render();
   await loadBoard();
 }
-async function loadBoard(quiet) {
+async function loadBoard(quiet, fresh) {
   if (!S.projectId || S.loading) return;
   S.loading = true; if (!quiet) renderSync();
   try {
-    const board = await api("/api/console/board?project=" + encodeURIComponent(S.projectId));
+    const board = await api("/api/console/board?project=" + encodeURIComponent(S.projectId) + (fresh ? "&fresh=1" : ""));
     if (!mounted || board.project.id !== S.projectId) return;
     const contentChanged = JSON.stringify((S.board && S.board.content) || null) !== JSON.stringify(board.content || null);
     S.board = board; S.error = ""; S.loadedAt = Date.now();
@@ -179,7 +179,7 @@ function render() {
     return;
   }
   if (!S.board) { main.innerHTML = S.error ? '<div class="fc-banner bad">' + esc(S.error) + "</div>" : '<p class="fc-empty">Loading project…</p>'; return; }
-  const banner = S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "";
+  const banner = (S.error ? '<div class="fc-banner bad">' + esc(S.error) + " Showing the last data.</div>" : "") + sourceBanner();
   if (S.view === "overview") renderOverview(main, banner);
   else if (S.view === "board") renderBoard(main, banner);
   else if (S.view === "flows") renderFlows(main);
@@ -198,10 +198,32 @@ function boardSource() {
   return src === "local" || src === "guide" ? src : "linear";
 }
 function boardLabel() {
-  return boardSource() === "guide" ? "Getting started" : boardSource() === "local" ? "Local board" : "Linear";
+  return boardSource() === "guide" ? "Getting started" : boardSource() === "local" ? "Local notes" : linearDown() ? "Linear unreachable" : "Linear";
 }
+/** Linear couldn't be reached: the cards shown are the last good copy (or none). */
+function linearDown() { return boardSource() === "linear" && !!(S.board && S.board.linearError); }
+/** Cards can't be moved or made: local notes, the Guide, or Linear is down. */
 function isLocalBoard() {
-  return boardSource() !== "linear";
+  return boardSource() !== "linear" || linearDown();
+}
+function clockTime(t) { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
+function linearWhen(t) {
+  const d = new Date(t); if (!t || isNaN(d)) return "";
+  return (new Date().toDateString() === d.toDateString() ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", ") + clockTime(t);
+}
+/** Says plainly where the cards come from whenever they aren't live Linear cards. */
+function sourceBanner() {
+  if (!S.board || isGuide()) return "";
+  if (linearDown()) {
+    const e = S.board.linearError, at = S.board.linearAt;
+    return '<div class="fc-banner bad fc-linear-down" role="alert"><b>Can\'t reach Linear. These are not your live cards.</b> ' + esc(e.message || "") +
+      " " + (at ? "Showing your last Linear copy, from " + esc(linearWhen(at)) + "." : "No Linear copy is saved on this computer yet, so the Board is empty.") +
+      ' <button class="fc-btn small" data-act="refresh">Retry</button></div>';
+  }
+  if (boardSource() === "local") {
+    return '<div class="fc-banner fc-local-notes"><b>Local notes, not Linear.</b> ' + (S.hosted ? "" : "These lines come from memory/backlog.md. ") + "Link this project to Linear to see and move real cards.</div>";
+  }
+  return "";
 }
 function isGuide() { return S.projectId === "forge-guide"; }
 async function loadLibrary() {
@@ -215,6 +237,8 @@ function renderSync() {
   let c = "", msg;
   const label = boardLabel();
   if (S.error) { c = "bad"; msg = label + " " + (S.loadedAt ? "· last data " + ago(S.loadedAt) : "· offline"); }
+  else if (linearDown()) { c = "bad"; msg = label + (S.board.linearAt ? " · copy from " + linearWhen(S.board.linearAt) : ""); }
+  else if (S.loadedAt && boardSource() === "linear" && S.board.linearAt) { c = "ok"; msg = "Updated from Linear at " + clockTime(S.board.linearAt); }
   else if (S.loadedAt) { c = "ok"; msg = label + " · " + ago(S.loadedAt); }
   else msg = label + " · connecting";
   $("sync").innerHTML = '<i class="fc-led ' + c + '"></i><span>' + esc(msg) + '</span><button class="fc-btn small ghost" data-act="refresh">Refresh</button>';
@@ -288,9 +312,9 @@ function renderBoard(main, banner) {
       '<div class="fc-drop" data-status="' + esc(s.id) + '">' + list.map((i) => pillHtml(i, short(phaseOf(i)))).join("") + "</div>" +
       (isLocalBoard() ? "" : '<button class="fc-add" data-act="new" data-status="' + esc(s.id) + '">+ New card</button>') + "</div>";
   }).join("");
-  const hint = isLocalBoard()
-    ? "Read-only local board from memory/backlog.md. Link Linear to move cards."
-    : "Drag a card to another column to change its status in Linear. Click a card to see or edit it.";
+  const hint = linearDown() ? "Read-only until Linear answers again."
+    : isLocalBoard() ? "Read-only local notes from memory/backlog.md. Link Linear to move cards."
+    : (B().linearAt ? "Updated from Linear at " + linearWhen(B().linearAt) + ". " : "") + "Drag a card to another column to change its status in Linear. Click a card to see or edit it.";
   main.innerHTML = banner + '<div class="fc-chips mb">' + chips + '</div><p class="fc-hint">' + esc(hint) + '</p><div class="fc-cols" id="fc-cols">' + cols + "</div>";
   destroySortables();
   if (isLocalBoard() || !window.Sortable) return;
@@ -311,7 +335,7 @@ async function moveIssue(i, stateId) {
   const st = B().statuses.find((s) => s.id === stateId); if (!st) return render();
   const from = { status: i.status, statusId: i.statusId, statusType: i.statusType };
   Object.assign(i, { status: st.name, statusId: st.id, statusType: st.type }); render();
-  try { await api("/api/console/issue", { id: i.uuid, stateId }); toast(i.id + " moved to " + statusLabel(st.name)); }
+  try { await api("/api/console/issue", { id: i.uuid, stateId }); toast(i.id + " moved to " + statusLabel(st.name)); loadBoard(true, true); }
   catch (e) { Object.assign(i, from); render(); toast("Didn't move: " + e.message); }
 }
 
@@ -572,7 +596,7 @@ function renderArtifacts(main, banner) {
 }
 async function sendChange(target, summary) {
   if (isLocalBoard()) { toast("Local board is read-only. Link Linear to send changes."); return false; }
-  try { const r = await api("/api/console/change", { project: S.projectId, target, summary }); toast("Sent as " + (r.id || "a Linear card")); loadBoard(true); return true; }
+  try { const r = await api("/api/console/change", { project: S.projectId, target, summary }); toast("Sent as " + (r.id || "a Linear card")); loadBoard(true, true); return true; }
   catch (e) { toast("Not sent: " + e.message); return false; }
 }
 
@@ -599,7 +623,7 @@ async function saveIssueSheet(uuid) {
   if (stateId !== i.statusId) input.stateId = stateId;
   if (ms !== (i.milestoneId || "")) input.milestoneId = ms || null;
   closeSheet(); if (Object.keys(input).length === 1) return;
-  try { await api("/api/console/issue", input); toast("Saved " + i.id); loadBoard(true); } catch (e) { toast("Not saved: " + e.message); }
+  try { await api("/api/console/issue", input); toast("Saved " + i.id); loadBoard(true, true); } catch (e) { toast("Not saved: " + e.message); }
 }
 function newSheet(stateId) {
   if (isLocalBoard()) { toast("Local board is read-only."); return; }
@@ -621,7 +645,7 @@ async function createCard() {
   if ($("nMs").value) input.milestoneId = $("nMs").value;
   const d = $("nDesc").value.trim(); if (d) input.description = d;
   closeSheet();
-  try { const r = await api("/api/console/issue", input); toast("Created " + (r.id || "card")); loadBoard(true); } catch (e) { toast("Not created: " + e.message); }
+  try { const r = await api("/api/console/issue", input); toast("Created " + (r.id || "card")); loadBoard(true, true); } catch (e) { toast("Not created: " + e.message); }
 }
 function suggestSheet(target) {
   openSheet('<h3>Suggest change</h3><div class="sub">' + esc(target) + "</div>" +
@@ -737,7 +761,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "pick") { location.hash = "#overview"; selectProject(t.dataset.id); }
   else if (a === "open-cursor") { try { await api("/api/console/open", { projectId: t.dataset.id }); toast("Opening in Cursor"); } catch (err) { toast(err.message); } }
   else if (a === "copy") { try { await navigator.clipboard.writeText(t.dataset.text); toast("Copied. Paste it in a terminal."); } catch (err) { toast(t.dataset.text); } }
-  else if (a === "refresh") { toast(isLocalBoard() ? "Refreshing local board" : "Refreshing from Linear"); loadBoard(); }
+  else if (a === "refresh") { toast(boardSource() === "local" ? "Refreshing local notes" : "Asking Linear"); loadBoard(false, true); }
   else if (a === "theme") setTheme(theme() === "dark" ? "light" : "dark");
   else if (a === "sec-sub") { S.secSub = t.dataset.k; render(); }
   else if (a === "sec-type") { S.secType = t.dataset.k; render(); }

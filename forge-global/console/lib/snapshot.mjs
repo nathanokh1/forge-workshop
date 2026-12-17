@@ -3,8 +3,10 @@
  * and each project's docs/console/console.json + board source.
  *
  * Board source:
- *   - linear when the project is linked and LINEAR_API_KEY is set
- *   - local (memory/backlog.md, read-only) otherwise
+ *   - linear when memory/ops/project.json links the project to Linear. If Linear can't be
+ *     reached, the last good Linear copy with linearError set (never backlog.md).
+ *   - local (memory/backlog.md, read-only, "Local notes, not Linear") only for projects
+ *     that aren't linked.
  *
  * Never writes secrets. Treat paths and file contents as untrusted input.
  */
@@ -13,6 +15,7 @@ import os from "os";
 import path from "path";
 import { createHash } from "crypto";
 import { fileURLToPath } from "url";
+import { fetchBoard, isLinked, readLastGood, saveLastGood } from "./linear.mjs";
 
 const LOCAL_STATUSES = [
   { id: "local-backlog", name: "Backlog", type: "backlog", color: "#6e6e78" },
@@ -254,94 +257,24 @@ export function loadContent(projectPath) {
   }
 }
 
-async function linearBoard(project) {
-  const key = (process.env.LINEAR_API_KEY || "").trim();
-  const projectId = project.linear?.projectId || project.linear?.projectUuid;
-  if (!key || !projectId) return null;
-
-  const query = `query($id: String!) {
-    project(id: $id) {
-      id name url color description
-      projectMilestones(first: 50) { nodes { id name sortOrder description } }
-      issues(first: 100) {
-        nodes {
-          id identifier title url updatedAt description priorityLabel
-          state { id name type }
-          labels { nodes { id name } }
-          projectMilestone { id name }
-          assignee { name }
-        }
-      }
-    }
-  }`;
-
+/**
+ * A linked project's board from Linear, or, when Linear can't be reached, the last good
+ * Linear copy marked with why (linearError). Never memory/backlog.md.
+ */
+export async function linearOrStale(project, opts = {}) {
   try {
-    const res = await fetch("https://api.linear.app/graphql", {
-      method: "POST",
-      headers: { Authorization: key, "Content-Type": "application/json" },
-      body: JSON.stringify({ query, variables: { id: projectId } }),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const node = json.data?.project;
-    if (!node) return null;
-
-    const HIDDEN = new Set(["canceled", "duplicate", "triage"]);
-    const statusesSeen = new Map();
-    const labelsSeen = new Map();
-    const issues = [];
-    for (const issue of node.issues?.nodes || []) {
-      if (HIDDEN.has(issue.state?.type)) continue;
-      if (issue.state) {
-        statusesSeen.set(issue.state.id, {
-          id: issue.state.id,
-          name: issue.state.name,
-          type: issue.state.type,
-          color: "",
-        });
-      }
-      for (const label of issue.labels?.nodes || []) {
-        labelsSeen.set(label.id, { id: label.id, name: label.name, color: "" });
-      }
-      issues.push({
-        uuid: issue.id,
-        id: issue.identifier,
-        title: issue.title,
-        url: issue.url,
-        updatedAt: issue.updatedAt,
-        description: (issue.description || "").slice(0, 4000),
-        priority: issue.priorityLabel || "",
-        status: issue.state?.name || "Backlog",
-        statusId: issue.state?.id || "",
-        statusType: issue.state?.type || "backlog",
-        labels: (issue.labels?.nodes || []).map((l) => l.name),
-        milestone: issue.projectMilestone?.name || "",
-        milestoneId: issue.projectMilestone?.id || "",
-        assignee: issue.assignee?.name || "",
-      });
-    }
-
+    const board = await fetchBoard(project.linear, opts);
+    saveLastGood(project.id, board, opts.cacheDir);
+    return board;
+  } catch (e) {
+    const linearError = { reason: e.reason || "network", message: e.message || "Couldn't reach Linear." };
+    const last = readLastGood(project.id, opts.cacheDir);
+    if (last) return { ...last, boardSource: "linear", stale: true, linearError };
     return {
-      boardSource: "linear",
-      project: {
-        id: node.id,
-        name: node.name,
-        url: node.url,
-        color: node.color || "",
-        description: node.description || "",
-      },
-      statuses: [...statusesSeen.values()],
-      labels: [...labelsSeen.values()],
-      milestones: (node.projectMilestones?.nodes || [])
-        .slice()
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((m) => ({ id: m.id, name: m.name, description: m.description || "" })),
-      issues,
-      canceled: null,
-      linearAt: Date.now(),
+      boardSource: "linear", stale: true, linearError,
+      project: { id: project.id, name: project.name, url: project.url || "", color: project.color || "", description: "" },
+      statuses: [], labels: [], milestones: [], issues: [], canceled: null, linearAt: null,
     };
-  } catch {
-    return null;
   }
 }
 
@@ -372,10 +305,10 @@ function localBoard(project) {
   };
 }
 
-export async function buildProjectBoard(project) {
+export async function buildProjectBoard(project, opts = {}) {
   const { content, contentNote } = loadContent(project.path);
-  const live = await linearBoard(project);
-  const board = live || localBoard(project);
+  // Linked to Linear: Linear or its last good copy, clearly marked. Not linked: local notes.
+  const board = isLinked(project.linear) ? await linearOrStale(project, opts) : localBoard(project);
   return {
     id: project.id,
     name: project.name,
@@ -391,6 +324,10 @@ export async function buildProjectBoard(project) {
     issues: board.issues,
     canceled: board.canceled,
     linearAt: board.linearAt,
+    teamId: board.teamId || "",
+    stale: !!board.stale,
+    linearError: board.linearError || null,
+    linear: project.linear || {},
     content,
     contentNote,
   };

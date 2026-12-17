@@ -19,6 +19,9 @@ export const KEYS = [
     alsoFor: "Forge starting Cursor agents on its own" },
   { name: "BRAVE_API_KEY", label: "Brave Search", getUrl: "https://api-dashboard.search.brave.com/app/keys",
     tool: "brave-search", toolLabel: "Web search (Brave)", note: "Needs a Brave Search API plan." },
+  { name: "LINEAR_API_KEY", label: "Linear", getUrl: "https://linear.app/settings/account/security",
+    alsoFor: "the Board, Changes and new cards reading and writing Linear on this computer",
+    note: "Linear, Settings, Security & access, Personal API keys. The Console reads it without a restart." },
 ];
 const NAMES = new Set(KEYS.map((k) => k.name));
 

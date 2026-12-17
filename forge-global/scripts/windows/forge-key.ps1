@@ -3,10 +3,10 @@
 # see it), and updates your PowerShell profile if an older Forge setup put the key there.
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("ANTHROPIC_API_KEY", "CURSOR_API_KEY", "BRAVE_API_KEY")]
+    [ValidateSet("ANTHROPIC_API_KEY", "CURSOR_API_KEY", "BRAVE_API_KEY", "LINEAR_API_KEY")]
     [string]$Name
 )
-$labels = @{ ANTHROPIC_API_KEY = "Anthropic (Claude)"; CURSOR_API_KEY = "Cursor"; BRAVE_API_KEY = "Brave Search" }
+$labels = @{ ANTHROPIC_API_KEY = "Anthropic (Claude)"; CURSOR_API_KEY = "Cursor"; BRAVE_API_KEY = "Brave Search"; LINEAR_API_KEY = "Linear" }
 $Host.UI.RawUI.WindowTitle = "Forge: add your " + $labels[$Name] + " key"
 
 Write-Host ""
