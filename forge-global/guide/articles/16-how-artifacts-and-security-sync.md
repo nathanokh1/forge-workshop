@@ -32,7 +32,8 @@ The Console on your computer reads files on your computer. A website copy of the
 - **Where they live:** in each project's `.forge/artifacts/` folder, next to the code, so every agent working on the project can read them.
 - **How they get to the website:** the website reads the project's GitHub repo, **main branch only**. Until the library is on main, the website shows fewer artifacts, or none.
 - **What Send to GitHub does:** it takes main as it is on GitHub, swaps in your `.forge/artifacts/` folder, and pushes one commit straight to main. It doesn't use or change the branch you're working on, and it doesn't take any of your other unsaved work. If your project folder is behind GitHub, that's fine.
-- **After the first send, it keeps itself in step.** New work on this computer goes up by itself, and anything saved straight to GitHub (by a cloud agent, say) comes down by itself. A send never removes what's only on GitHub.
+- **After the first send, it keeps itself in step.** New work on this computer goes up by itself. A send never removes what's only on GitHub.
+- **Work saved straight to GitHub comes down by itself.** When your AI (in the cloud, or in a claude.ai chat with GitHub) pushes artifacts or flows, the Console looks at GitHub every couple of minutes and catches this folder up, the same as `git pull`. It only does that when it's safe: the folder is on main, has no commits of its own waiting, and none of your unsaved changes touch a file that changed on GitHub. Your unsaved work is never touched. If it can't, the bar says why and which files are in the way.
 - **Flows and agent instructions go too.** `docs/console/console.json` (Flows) and `AGENTS.md` go up with the library, so the website shows the same flows and cloud agents read the same rules. If GitHub already has a newer copy of one of them, Forge leaves it alone.
 - **Connect your AI** (Artifacts, Flows, or Project settings) teaches the project's agents to save their mockups, docs and flows here by themselves, and gives you prompts to bring in work from claude.ai or ChatGPT.
 - **Private items** (Mark private) never leave your computer. The website shows a placeholder for them.
@@ -43,7 +44,7 @@ The Console on your computer reads files on your computer. A website copy of the
 | Light | It means | Do this |
 |---|---|---|
 | Green | The website shows the same library. | Nothing. |
-| Orange | Some files aren't on GitHub's main yet. | Press **Send to GitHub**. |
+| Orange | Some files aren't on GitHub's main yet, or GitHub has newer work than this folder. | Usually nothing: it fixes itself. Otherwise press the button it shows. |
 | Red | It can't be sent (not a git repo, no GitHub remote, or a .gitignore line). | Read the message. It says what to change. |
 
 If Send fails, the message says why. The common ones: your computer isn't signed in to GitHub (open the project in GitHub Desktop or run `git push` once to sign in), or main is protected and only takes pull requests.

@@ -71,8 +71,20 @@ async function libraryTree(root, main, fix = false) {
       if (!onMain || onMain === atHead) paths.push(f);
     }
     if (paths.length) {
-      const add = await git(root, ["add", "-A", "--", ...paths], { env, timeout: 60000 });
+      // --ignore-removal: files only on GitHub stay there, even if this folder hasn't got them.
+      const add = await git(root, ["add", "--ignore-removal", "--", ...paths], { env, timeout: 60000 });
       if (!add.ok) throw new Error("git add failed: " + add.err);
+    }
+    // Same for the manifest: GitHub's entries this folder lacks are kept.
+    const theirs = await manifestAt(root, base);
+    if (theirs && fs.existsSync(path.join(root, DIR, "manifest.json"))) {
+      const mine = localManifest(root);
+      const ids = new Set(mine.items.map((e) => e && e.id));
+      const extra = theirs.items.filter((e) => e && e.id && !ids.has(e.id));
+      if (extra.length) {
+        const blob = await git(root, ["hash-object", "-w", "--stdin"], { input: JSON.stringify({ ...mine, items: mine.items.concat(extra) }, null, 2) + "\n" });
+        await git(root, ["update-index", "--add", "--cacheinfo", "100644," + blob.out + "," + DIR + "/manifest.json"], { env });
+      }
     }
     // main's own .gitignore, narrowed if it hides all of .forge/ (so the library stays visible there too).
     const mainIgnore = await git(root, ["show", base + ":.gitignore"]);
@@ -108,11 +120,17 @@ async function precheck(root, remoteOk = false) {
  * state: sent | unsent | blocked | none
  */
 export async function artifactsGitState(root) {
-  const pre = await precheck(root, true);
+  let pre = await fetchMain(root);
+  if (pre.state === "offline") pre = { state: "ok", main: pre.main };
   if (pre.state !== "ok") return fs.existsSync(path.join(root || "", DIR, "manifest.json")) ? pre : { state: "none", text: "" };
   const behind = (await remoteOnly(root, pre.main)).length;
-  if (!behind && !fs.existsSync(path.join(root, DIR, "manifest.json"))) return { state: "none", main: pre.main, text: "" };
-  if (behind) return { state: "behind", main: pre.main, remoteOnly: behind, text: behind + (behind === 1 ? " item is" : " items are") + " on GitHub but not on this computer yet." };
+  const flowsBehind = await newerFlowsOnGitHub(root, pre.main);
+  if (!behind && !flowsBehind && !fs.existsSync(path.join(root, DIR, "manifest.json"))) return { state: "none", main: pre.main, text: "" };
+  if (behind || flowsBehind) {
+    const what = [behind ? behind + (behind === 1 ? " artifact" : " artifacts") : "", flowsBehind ? "newer flows" : ""].filter(Boolean).join(" and ");
+    const why = lastCatchUp.get(root);
+    return { state: "behind", main: pre.main, remoteOnly: behind, flows: flowsBehind, stuck: why || "", text: "GitHub has " + what + " this folder doesn't have yet." + (why ? " " + why : " Catching up…") };
+  }
   const ignore = localIgnore(root);
   if (ignore !== null && hasWide(ignore)) return { state: "unsent", main: pre.main, text: "The library isn't on GitHub yet: this project's .gitignore hides all of .forge/. Send fixes that (security ratings stay hidden)." };
   try {
@@ -129,64 +147,102 @@ export async function artifactsGitState(root) {
 
 /** Items in GitHub main's manifest that this computer's manifest doesn't have. */
 async function remoteOnly(root, main) {
-  const r = await git(root, ["show", "refs/remotes/origin/" + main + ":" + DIR + "/manifest.json"]);
-  if (!r.ok) return [];
-  let remote;
-  try { remote = JSON.parse(r.out.replace(/^\uFEFF/, "")); } catch { return []; }
-  let local = { items: [] };
-  try { local = JSON.parse(fs.readFileSync(path.join(root, DIR, "manifest.json"), "utf8").replace(/^\uFEFF/, "")); } catch {}
-  const have = new Set((local.items || []).map((e) => e && e.id));
+  const remote = await manifestAt(root, "refs/remotes/origin/" + main);
+  if (!remote) return [];
+  const have = new Set(localManifest(root).items.map((e) => e && e.id));
   return (remote.items || []).filter((e) => e && e.id && !have.has(e.id));
 }
+async function manifestAt(root, ref) {
+  const r = await git(root, ["show", ref + ":" + DIR + "/manifest.json"]);
+  if (!r.ok) return null;
+  try { const m = JSON.parse(r.out.replace(/^\uFEFF/, "")); return { ...m, items: Array.isArray(m.items) ? m.items : [] }; } catch { return null; }
+}
+function localManifest(root) {
+  try { const m = JSON.parse(fs.readFileSync(path.join(root, DIR, "manifest.json"), "utf8").replace(/^\uFEFF/, "")); return { ...m, items: Array.isArray(m.items) ? m.items : [] }; } catch { return { version: 1, items: [] }; }
+}
 
-const safe = (p) => typeof p === "string" && p && !p.includes("..") && !p.includes("\\") && !p.startsWith("/") && !/^[a-z]:/i.test(p);
+/** Flows changed on GitHub since this folder's last commit, and not changed here. */
+async function newerFlowsOnGitHub(root, main) {
+  const remote = (await git(root, ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + main + ":" + FLOWS])).out;
+  if (!remote) return false;
+  const atHead = (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD:" + FLOWS])).out;
+  const here = fs.existsSync(path.join(root, ...FLOWS.split("/"))) ? (await git(root, ["hash-object", FLOWS])).out : "";
+  return remote !== here && remote !== atHead && (here === atHead || !here);
+}
 
-/**
- * Bring items that are on GitHub's main but not on this computer into the local library:
- * their files and their manifest entries. Nothing local is changed or removed.
- */
-export async function getFromGitHub(root, { fetch = true } = {}) {
+// One look at GitHub per project every 2 minutes, so tabs stay current without a press.
+const fetchedAt = new Map();
+export async function fetchMain(root, { force = false } = {}) {
   const pre = await precheck(root, true);
-  if (pre.state !== "ok") return { got: 0 };
+  if (pre.state !== "ok") return pre;
+  const last = fetchedAt.get(root) || 0;
+  if (force || Date.now() - last > 120000) {
+    fetchedAt.set(root, Date.now());
+    const f = await git(root, ["fetch", "--quiet", "origin", "+refs/heads/" + pre.main + ":refs/remotes/origin/" + pre.main], { timeout: 120000 });
+    if (!f.ok) { fetchedAt.set(root, last); return { state: "offline", main: pre.main, text: "Couldn't reach GitHub: " + lastLines(f.err) }; }
+  }
+  return pre;
+}
+
+const lastCatchUp = new Map();
+const catchUpAt = new Map();
+/**
+ * Bring this folder up to GitHub's main, the way git pull would, but only when that is
+ * safe: the folder is on main, has no commits GitHub lacks, and none of its unsaved
+ * changes touch a file that changed on GitHub. Files that only differ because an earlier
+ * Console copied or sent them (same content as GitHub) are set aside first, so git
+ * doesn't refuse over them. Nothing else is ever changed; when it can't, it says why.
+ */
+export async function catchUp(root, { force = true, target = "" } = {}) {
+  const pre = await fetchMain(root, { force });
+  if (pre.state !== "ok") return remember(root, { updated: false, text: pre.text || "" });
   const main = pre.main;
-  if (fetch) {
-    const f = await git(root, ["fetch", "--quiet", "origin", "+refs/heads/" + main + ":refs/remotes/origin/" + main], { timeout: 120000 });
-    if (!f.ok) throw new Error("Couldn't reach GitHub: " + lastLines(f.err));
+  const to = target || (await git(root, ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + main])).out;
+  if (!to) return remember(root, { updated: false, text: "Couldn't find " + main + " from GitHub." });
+  const incoming = Number((await git(root, ["rev-list", "--count", "HEAD.." + to])).out) || 0;
+  if (!incoming) return remember(root, { updated: false, upToDate: true });
+  const branch = (await git(root, ["symbolic-ref", "--short", "-q", "HEAD"])).out;
+  if (branch !== main) return remember(root, { updated: false, text: "This folder is on the " + (branch || "detached") + " branch. GitHub's newer work is on " + main + ". Switch to " + main + " to see it here." });
+  const ahead = Number((await git(root, ["rev-list", "--count", to + "..HEAD"])).out) || 0;
+  if (ahead) return remember(root, { updated: false, text: "This folder has " + ahead + " commit" + (ahead === 1 ? "" : "s") + " GitHub doesn't have, so it can't just catch up. Push or pull it in GitHub Desktop (or run git pull)." });
+  const changedThere = (await git(root, ["-c", "core.quotePath=false", "diff", "--name-only", "HEAD", to])).out.split("\n").filter(Boolean);
+  // Filtered here, not by pathspec: a big pull can name more files than a command line holds.
+  const there = new Set(changedThere);
+  const list = async (args) => (await git(root, args, { timeout: 60000 })).out.split("\n").filter((f) => there.has(f));
+  const dirty = [...new Set([...(await list(["-c", "core.quotePath=false", "diff", "--name-only", "HEAD"])), ...(await list(["-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"]))])];
+  const setAside = [], blocking = [];
+  const target_ = await manifestAt(root, to);
+  for (const f of dirty) {
+    const theirs = (await git(root, ["rev-parse", "--verify", "--quiet", to + ":" + f])).out;
+    const here = fs.existsSync(path.join(root, ...f.split("/"))) ? (await git(root, ["hash-object", "--", f])).out : "";
+    const covered = f === DIR + "/manifest.json" && target_ && localManifest(root).items.every((e) => !e || !e.id || target_.items.some((t) => t && t.id === e.id));
+    if ((here && here === theirs) || covered) setAside.push(f); else blocking.push(f);
   }
-  const items = await remoteOnly(root, main);
-  if (!items.length) return { got: 0 };
-  const dir = path.join(root, DIR);
-  const added = [];
-  for (const e of items) {
-    const files = [e.file, e.preview, e.source_file].filter(Boolean);
-    if (!files.every(safe)) continue;
-    let ok = true;
-    for (const f of files) {
-      const dest = path.join(dir, ...f.split("/"));
-      if (fs.existsSync(dest)) continue;
-      // --filters runs Git LFS, so a big file comes down as itself, not as a pointer.
-      const blob = await git(root, ["cat-file", "--filters", "refs/remotes/origin/" + main + ":" + DIR + "/" + f], { binary: true, timeout: 120000 });
-      if (!blob.ok) { if (!e.private) ok = false; continue; }
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, blob.out);
-    }
-    if (ok) added.push(e);
+  if (blocking.length) return remember(root, { updated: false, files: blocking, text: "Can't catch up with GitHub yet: " + blocking.slice(0, 4).join(", ") + (blocking.length > 4 ? " and " + (blocking.length - 4) + " more" : "") + (blocking.length === 1 ? " is" : " are") + " changed both here and on GitHub. Save (commit) or undo " + (blocking.length === 1 ? "it" : "them") + ", then it catches up by itself." });
+  // Set the look-alikes aside, keeping a copy in case git still says no.
+  const saved = [];
+  for (const f of setAside) {
+    const abs = path.join(root, ...f.split("/"));
+    const tracked = (await git(root, ["cat-file", "-e", "HEAD:" + f])).ok;
+    saved.push({ abs, data: fs.existsSync(abs) ? fs.readFileSync(abs) : null });
+    if (tracked) await git(root, ["checkout", "-q", "HEAD", "--", f]); else fs.rmSync(abs, { force: true });
   }
-  const file = path.join(dir, "manifest.json");
-  if (added.length && added.length === items.length && !fs.existsSync(file)) {
-    // Nothing here yet: take GitHub's library files as they are, so both sides match.
-    for (const f of ["manifest.json", ".gitignore", ".gitattributes"]) {
-      const blob = await git(root, ["show", "refs/remotes/origin/" + main + ":" + DIR + "/" + f], { binary: true });
-      if (blob.ok) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, f), blob.out); }
-    }
-  } else if (added.length) {
-    let local = { version: 1, project: "", items: [] };
-    try { local = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")); } catch {}
-    local.items = (local.items || []).concat(added);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(local, null, 2) + "\n");
+  const m = await git(root, ["merge", "--ff-only", "--quiet", to], { timeout: 120000 });
+  if (!m.ok) {
+    for (const s of saved) if (s.data) { fs.mkdirSync(path.dirname(s.abs), { recursive: true }); fs.writeFileSync(s.abs, s.data); }
+    return remember(root, { updated: false, text: "git wouldn't catch up: " + lastLines(m.err) });
   }
-  return { got: added.length };
+  return remember(root, { updated: true, commits: incoming });
+}
+function remember(root, r) { if (r.text) lastCatchUp.set(root, r.text); else lastCatchUp.delete(root); return r; }
+
+/** At most every 2 minutes per project: look at GitHub, catch up if that's safe. Never throws. */
+export async function autoCatchUp(root) {
+  try {
+    if (!root || Date.now() - (catchUpAt.get(root) || 0) < 120000) return { updated: false };
+    catchUpAt.set(root, Date.now());
+    return await catchUp(root, { force: false });
+  } catch (e) { return { updated: false, text: e.message }; }
 }
 
 /** Send this computer's .forge/artifacts/ to GitHub's main branch. Your own branch is left alone. */
@@ -197,8 +253,7 @@ export async function sendArtifacts(root) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const fetched = await git(root, ["fetch", "--quiet", "origin", "+refs/heads/" + main + ":refs/remotes/origin/" + main], { timeout: 120000 });
     if (!fetched.ok) throw new Error("Couldn't reach GitHub: " + lastLines(fetched.err));
-    // Items only on GitHub come down first, so this send never removes them there.
-    await getFromGitHub(root, { fetch: false });
+    fetchedAt.set(root, Date.now());
     const { tree, base, changed } = await libraryTree(root, main, true);
     if (!changed.length) return artifactsGitState(root);
     const commit = await git(root, ["commit-tree", tree, "-p", base, "-m", MESSAGE]);
@@ -206,6 +261,8 @@ export async function sendArtifacts(root) {
     const push = await git(root, ["push", "--quiet", "origin", commit.out + ":refs/heads/" + main], { timeout: 120000 });
     if (push.ok) {
       await git(root, ["update-ref", "refs/remotes/origin/" + main, commit.out]);
+      // On main with nothing of its own? Move this folder onto the new commit too, so a later git pull is clean.
+      await catchUp(root, { force: false, target: commit.out }).catch(() => {});
       return artifactsGitState(root);
     }
     // Someone pushed to main a moment ago: fetch again and rebuild on top of it.

@@ -2,6 +2,15 @@
 
 Forge moves in tagged releases. `forge-update` shows what's new and asks before it updates.
 
+## v0.1.24 (2026-12-18)
+
+### In plain words
+
+- Work your AI pushes to GitHub now shows up in the Console on your computer by itself. Every couple of minutes the Console checks GitHub and catches the project folder up, like `git pull`, so new artifacts and flows appear without a press.
+- It only catches up when that's safe: the folder is on main, has no commits of its own waiting, and none of your unsaved changes touch a file that changed on GitHub. Your unsaved work is kept. If it can't, it says which files are in the way.
+- Fixed: older versions copied GitHub's files into the folder by hand, which made a later `git pull` refuse. Those copies are now cleared up automatically when they match GitHub.
+- Flows refresh on their own too, for projects with or without Linear.
+
 ## v0.1.23 (2026-12-17)
 
 ### In plain words
