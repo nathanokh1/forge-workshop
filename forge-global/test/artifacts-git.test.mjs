@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { addArtifact } from "../console/lib/artifacts.mjs";
-import { artifactsGitState, sendArtifacts } from "../console/lib/artifacts-git.mjs";
+import { artifactsGitState, catchUp, sendArtifacts } from "../console/lib/artifacts-git.mjs";
 
 const git = (cwd, ...a) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 
@@ -107,17 +107,78 @@ test("items only on GitHub come down to this computer, and a send never removes 
   assert.equal((await artifactsGitState(root)).state, "sent");
 });
 
-test("a project with nothing here but a library on GitHub says so, and Get brings it down", async () => {
+function cloudPush(remote, fn) {
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "forge-art-cloud-"));
+  execFileSync("git", ["clone", "-q", remote, other]);
+  git(other, "config", "user.email", "c@example.com"); git(other, "config", "user.name", "C");
+  fn(other);
+  git(other, "add", "-A"); git(other, "commit", "-q", "-m", "from the cloud"); git(other, "push", "-q", "origin", "main");
+}
+function cloudWork(remote) {
+  cloudPush(remote, (other) => {
+    const src = path.join(other, "..", "cloud-" + path.basename(other) + ".md"); fs.writeFileSync(src, "# Cloud\n");
+    addArtifact(other, { srcPath: src, title: "From the cloud", category: "doc", source: "claude-code", project: "demo" });
+    fs.mkdirSync(path.join(other, "docs", "console"), { recursive: true });
+    fs.writeFileSync(path.join(other, "docs", "console", "console.json"), JSON.stringify({ flows: { items: [{ id: "launch" }] } }));
+  });
+}
+function plainRepo() {
   const { root, remote } = repo();
-  await sendArtifacts(root);
-  const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "forge-art-fresh-"));
-  execFileSync("git", ["clone", "-q", remote, fresh]);
-  fs.rmSync(path.join(fresh, ".forge"), { recursive: true, force: true });
-  const s = await artifactsGitState(fresh);
-  assert.equal(s.state, "behind");
-  const { getFromGitHub } = await import("../console/lib/artifacts-git.mjs");
-  assert.equal((await getFromGitHub(fresh)).got, 1);
-  assert.equal((await artifactsGitState(fresh)).state, "sent");
+  fs.rmSync(path.join(root, ".forge"), { recursive: true, force: true });
+  return { root, remote };
+}
+
+test("work an AI pushed to GitHub comes down by itself, keeping unsaved work here, and git pull still works", async () => {
+  const { root, remote } = plainRepo();
+  cloudWork(remote);
+  fs.writeFileSync(path.join(root, "app.txt"), "half-done work\n");
+  const s = await artifactsGitState(root);
+  assert.equal(s.state, "behind", s.text);
+  const r = await catchUp(root);
+  assert.equal(r.updated, true, r.text);
+  assert.ok(fs.existsSync(path.join(root, ".forge/artifacts/from-the-cloud")));
+  assert.match(fs.readFileSync(path.join(root, "docs/console/console.json"), "utf8"), /launch/);
+  assert.equal(fs.readFileSync(path.join(root, "app.txt"), "utf8"), "half-done work\n", "unsaved work kept");
+  assert.equal((await artifactsGitState(root)).state, "sent");
+  git(root, "pull", "-q", "--ff-only");
+});
+
+test("copies an older Console left behind don't block catching up", async () => {
+  const { root, remote } = plainRepo();
+  cloudWork(remote);
+  git(root, "fetch", "-q");
+  // An older Console copied GitHub's files in by hand, which made git pull refuse.
+  for (const f of git(root, "ls-tree", "-r", "--name-only", "origin/main", ".forge/artifacts").split("\n")) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), execFileSync("git", ["show", "origin/main:" + f], { cwd: root }));
+  }
+  const r = await catchUp(root);
+  assert.equal(r.updated, true, r.text);
+  assert.equal(git(root, "status", "--porcelain"), "");
+});
+
+test("never overwrites a file changed both here and on GitHub, and says which", async () => {
+  const { root, remote } = plainRepo();
+  fs.mkdirSync(path.join(root, "docs", "console"), { recursive: true });
+  fs.writeFileSync(path.join(root, "docs", "console", "console.json"), "{}");
+  git(root, "add", "."); git(root, "commit", "-q", "-m", "flows"); git(root, "push", "-q");
+  cloudWork(remote);
+  fs.writeFileSync(path.join(root, "docs", "console", "console.json"), '{"mine":1}');
+  const r = await catchUp(root);
+  assert.equal(r.updated, false);
+  assert.match(r.text, /docs\/console\/console\.json/);
+  assert.equal(fs.readFileSync(path.join(root, "docs/console/console.json"), "utf8"), '{"mine":1}');
+  assert.match((await artifactsGitState(root)).text, /changed both here and on GitHub/);
+});
+
+test("on another branch it doesn't switch for you; it says so", async () => {
+  const { root, remote } = plainRepo();
+  git(root, "checkout", "-q", "-b", "feature");
+  cloudWork(remote);
+  const r = await catchUp(root);
+  assert.equal(r.updated, false);
+  assert.match(r.text, /feature branch/);
+  assert.equal(git(root, "rev-parse", "--abbrev-ref", "HEAD"), "feature");
 });
 
 test("flows changed on this computer go with a send, but never over newer flows on GitHub", async () => {

@@ -8,7 +8,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { FLOWS, artifactsGitState } from "./artifacts-git.mjs";
+import { FLOWS, artifactsGitState, fetchMain } from "./artifacts-git.mjs";
 import { agentSetupState } from "./agent-setup.mjs";
 import { isLinked, linearKey, listLinearProjects, nameMatches } from "./linear.mjs";
 
@@ -75,17 +75,24 @@ async function flowsRow(root) {
   let items = [];
   try { items = (JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")).flows || {}).items || []; } catch {}
   const real = items.filter((f) => f && f.id !== "start");
-  if (!real.length) return { state: "warn", text: "No flows yet. Ask your agent to draw them.", needsAi: true };
+  if (!real.length) {
+    const main = (await git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).out || "origin/main";
+    if ((await git(root, ["cat-file", "-e", "refs/remotes/" + main + ":" + FLOWS])).ok && !(await git(root, ["diff", "--quiet", "HEAD", "refs/remotes/" + main, "--", FLOWS])).ok) return { state: "warn", text: "GitHub has flows this folder doesn't have yet.", canGet: true };
+    return { state: "warn", text: "No flows yet. Ask your agent to draw them.", needsAi: true };
+  }
   const local = (await git(root, ["hash-object", FLOWS])).out;
   const main = (await git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).out || "origin/main";
   const remote = (await git(root, ["rev-parse", "--verify", "--quiet", "refs/remotes/" + main + ":" + FLOWS])).out;
   const n = real.length + " flow" + (real.length === 1 ? "" : "s");
+  const atHead = (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD:" + FLOWS])).out;
+  if (remote && remote !== local && remote !== atHead && local === atHead) return { state: "warn", text: n + " here. GitHub has newer ones; this folder catches up by itself when it safely can.", canGet: true };
   if (!local || local === remote) return { state: "ok", text: n + ". The website copy shows the same ones." };
   return { state: "warn", text: n + ". The newest ones aren't on GitHub yet, so the website copy shows older ones.", canSend: true };
 }
 
 /** Everything the Project settings window shows. Never throws. */
 export async function projectStatus(entry, { fresh = false, sharing = null } = {}) {
+  if (entry.path) await fetchMain(entry.path, { force: fresh }).catch(() => {});
   const [{ folder, github }, linear, artifacts, flows] = await Promise.all([
     folderAndGithub(entry.path, fresh),
     linearRow(entry),
@@ -94,7 +101,7 @@ export async function projectStatus(entry, { fresh = false, sharing = null } = {
   ]);
   const art = artifacts.state === "sent" ? { state: "ok", text: artifacts.text }
     : artifacts.state === "none" ? { state: "warn", text: "No artifacts yet. Connect your AI so new work lands here by itself.", needsAi: true }
-    : artifacts.state === "behind" ? { state: "warn", text: artifacts.text, canGet: true }
+    : artifacts.state === "behind" ? { state: "warn", text: artifacts.text, canGet: true, stuck: artifacts.stuck || "" }
     : { state: artifacts.state === "blocked" ? "bad" : "warn", text: artifacts.text, canSend: artifacts.state === "unsent" };
   const ai = agentSetupState(entry.path);
   const sec = !sharing ? { state: "off", text: "" }

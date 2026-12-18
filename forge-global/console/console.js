@@ -386,7 +386,7 @@ function renderFlows(main) {
       esc(B().contentNote || "This project's docs/console/console.json has no flows.") +
       "</p><p class=\"fc-hint\">" + (S.hosted ? "Flows come from <code>docs/console/console.json</code> in this project's GitHub repo. In the Console on your computer, press Connect your AI to have your agent draw them."
         : "Your agent can draw them from the code and keep them up to date. Press Connect your AI for the prompt, and to teach this project's agents to do it by themselves.") + "</p>" +
-      (S.hosted ? "" : '<div class="fc-row"><button class="fc-btn go" data-act="ai-open">Connect your AI</button></div>') + "</div>";
+      (S.hosted ? "" : '<div class="fc-row"><button class="fc-btn go" data-act="ai-open">Connect your AI</button><button class="fc-btn" data-act="art-get"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Catching up…" : "Check GitHub for flows") + "</button></div>") + "</div>";
     return;
   }
   const items = f.items;
@@ -676,7 +676,7 @@ function projRow(k, label) {
     }
   }
   if (r.needsAi) acts += '<button class="fc-btn small go" data-act="ai-open">Connect your AI</button>';
-  if (k === "artifacts" && r.canGet) acts += '<button class="fc-btn small go" data-act="art-get">Get from GitHub</button>';
+  if ((k === "artifacts" || k === "flows") && r.canGet) acts += '<button class="fc-btn small go" data-act="art-get"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Catching up…" : "Catch up with GitHub") + "</button>";
   if (k === "flows" && r.canSend) acts += '<button class="fc-btn small go" data-act="proj-send">Send to GitHub</button>';
   if (k === "artifacts" && r.canSend) acts += '<button class="fc-btn small go" data-act="proj-send"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Sending…" : "Send to GitHub") + "</button>";
   if (k === "security") acts += '<button class="fc-btn small" data-act="proj-sec">' + (r.state === "off" ? "Set up" : "Open") + "</button>";
@@ -864,7 +864,7 @@ function artGitBar() {
     else if (g.state === "unsent" && g.onGitHub) { S.artAuto = key; setTimeout(() => artSend(true), 0); }
   }
   const btn = g.state === "unsent" ? '<button class="fc-btn go small" data-act="art-send"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Sending…" : "Send to GitHub") + "</button>"
-    : g.state === "behind" ? '<button class="fc-btn go small" data-act="art-get"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Getting…" : "Get from GitHub") + "</button>" : "";
+    : g.state === "behind" ? '<button class="fc-btn go small" data-act="art-get"' + (S.artSending ? " disabled" : "") + ">" + (S.artSending ? "Catching up…" : g.stuck ? "Try again" : "Catch up now") + "</button>" : "";
   return '<div class="fc-art-git ' + cls + '"><span class="fc-led ' + cls + '"></span><span>' + esc(S.artSending && g.state === "unsent" ? "Sending to GitHub…" : g.text) + "</span>" + btn + '<button class="fc-btn small ghost" data-act="ai-open">Connect your AI</button></div>';
 }
 function artDrop() {
@@ -950,10 +950,11 @@ async function artGet(quiet) {
   S.artSending = true; if (S.view === "artifacts") render();
   try {
     const r = await api("/api/console/artifacts/get", { project: S.projectId });
-    if (r.got || !quiet) toast(r.got ? "Got " + r.got + " item" + (r.got === 1 ? "" : "s") + " from GitHub" : "Nothing new on GitHub");
+    if (r.updated) toast("Caught up with GitHub");
+    else if (!quiet) toast(r.upToDate ? "Already up to date with GitHub" : r.text || "Couldn't catch up");
   } catch (e) { toast(e.message); }
   S.artSending = false;
-  await loadArtifacts(true);
+  await Promise.all([loadArtifacts(true), loadBoard(true, true)]);
 }
 async function artSend(quiet) {
   if (S.artSending || !S.projectId) return;

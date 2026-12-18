@@ -28,7 +28,7 @@ import { spawn } from "child_process";
 import { openKeyPrompt } from "./lib/keys.mjs";
 import { GUIDE_ID, guideBoard, guideContent, loadArticles } from "./lib/guide.mjs";
 import os from "os";
-import { artifactsGitState, getFromGitHub, sendArtifacts } from "./lib/artifacts-git.mjs";
+import { artifactsGitState, autoCatchUp, catchUp, sendArtifacts } from "./lib/artifacts-git.mjs";
 import { agentPrompts, agentSetupState, writeAgentSetup } from "./lib/agent-setup.mjs";
 import { ARTIFACT_TYPES, CATEGORIES, FORMATS, addArtifact, artifactFile, artifactReaders, guessCategory, readArtifacts, setPrivate } from "./lib/artifacts.mjs";
 import { SecurityError, STATUSES, libraryPath, readLibrary, readRatings, setRating, setRoadmap } from "./lib/security.mjs";
@@ -208,7 +208,7 @@ async function liveBoard(entry, fresh) {
   return board;
 }
 async function boardFor(entry, fresh) {
-  if (!isLinked(entry.linear)) return boardPayload(entry);
+  if (!isLinked(entry.linear)) return boardPayload(entry.path ? { ...entry, ...loadContent(entry.path) } : entry);
   const board = await liveBoard(entry, fresh);
   // console.json can change while the Console runs; read it each time too.
   const { content, contentNote } = entry.path ? loadContent(entry.path) : { content: entry.content, contentNote: entry.contentNote };
@@ -560,6 +560,9 @@ export function createConsoleServer() {
           send(res, 400, { error: "Pick a project." });
           return;
         }
+        // Keep this folder in step with GitHub (flows, artifacts, agent notes) without a press.
+        // Waits up to 4 seconds; if GitHub is slow, the page's next refresh shows what came down.
+        if (LOOPBACK && entry.path) await Promise.race([autoCatchUp(entry.path), new Promise((r) => setTimeout(r, 4000))]);
         send(res, 200, await boardFor(entry, url.searchParams.get("fresh") === "1"));
       } catch (err) {
         send(res, 502, { error: err.message || "Board did not load." });
@@ -751,7 +754,8 @@ export function createConsoleServer() {
         const snap = await ensureSnapshot();
         const entry = (snap.projects || []).find((p) => p.id === body.project);
         if (!entry || !entry.path) { send(res, 400, { error: "Pick a project." }); return; }
-        const r = await getFromGitHub(entry.path);
+        const r = await catchUp(entry.path);
+        if (r.updated) liveCache.delete(entry.id);
         send(res, 200, { ok: true, ...r, github: await artifactsGitState(entry.path) });
       } catch (err) {
         send(res, 400, { error: err.message || "Not copied." });
